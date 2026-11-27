@@ -1,5 +1,5 @@
 // Tutorial annotations live outside the scene: they never become map objects or enter a film.
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { createTutorialRevealer } from './tutorial-reveal.js';
 import { createTutorialSelect } from './tutorial-select.js';
 
@@ -50,6 +50,26 @@ function ellipse(ring, rect) {
     el.setAttribute('rx', Math.max(14, rect.width / 2 + 7));
     el.setAttribute('ry', Math.max(14, rect.height / 2 + 7));
   }
+}
+
+// Where an object of the map is on screen (a box around it), or null when it is not in the 3D view.
+// A lesson's keepClear names (the button and the door of the door lesson, 27 Nov 2026) keep the panel
+// off the whole scene for the entire step, not only off what the current cue marks.
+function actorScreenRect(name) {
+  const camera = editor?.camera, canvas = editor?.renderer?.domElement;
+  const proxy = editor?.proxies?.children.find(p => p.userData.actor?.name === name);
+  if (!camera || !canvas || !proxy || !proxy.visible) return null;
+  const view = canvas.getBoundingClientRect();
+  if (!view.width || !view.height) return null;
+  // the drawn model's own box: a door leaf is far taller and wider than its collision cylinder
+  const box = new Box3().setFromObject(proxy);
+  if (box.isEmpty()) return null;
+  const projected = [box.min.x, box.max.x].flatMap(x => [box.min.y, box.max.y].flatMap(y => [box.min.z, box.max.z].map(z => new Vector3(x, y, z).project(camera))));
+  if (projected.some(q => q.z < -1 || q.z > 1 || !Number.isFinite(q.x))) return null;
+  const xs = projected.map(q => view.x + (q.x + 1)*view.width/2), ys = projected.map(q => view.y + (1-q.y)*view.height/2);
+  const rect = { left:Math.max(view.left, Math.min(...xs)), top:Math.max(view.top, Math.min(...ys)),
+    right:Math.min(view.right, Math.max(...xs)), bottom:Math.min(view.bottom, Math.max(...ys)) };
+  return rect.right > rect.left && rect.bottom > rect.top ? rect : null;
 }
 
 function worldFocus() {
@@ -122,6 +142,7 @@ function draw() {
     if (!cues.selectors.length || cues.placement) worldFocus();
     else { worldLayer.style.display = 'none'; worldAvoidRect = null; }
     if (worldAvoidRect) avoidRects.push(worldAvoidRect);
+    for (const name of cues.lesson?.keepClear || []) { const r = actorScreenRect(name); if (r) avoidRects.push(r); }
     window.__tutorial?.avoid?.(avoidRects);
   }
   frame = requestAnimationFrame(draw);

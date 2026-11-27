@@ -65,3 +65,41 @@ export function screeningLinked(edits, room, button) {
   return (edits.links || []).some(l => l.src === button && l.when === 'used'
     && (l.do || []).some(a => a.verb === 'cutplay' && cameras.has(a.target)));
 }
+
+// ---- the advanced wing's operations room and armoury (27 Nov 2026): a mission in phases, a ready-made pattern
+// A Phases block's phases as the editor names them (app.js phaseList / blockFlagName): "Briefing, Retrieval" -> ids
+export function phaseIds(value) {
+  const seen = new Set();
+  return String(value ?? '').replace(/^"|"$/g, '').split(',').map((t) => t.trim()).filter(Boolean)
+    .map((t) => { let s = [...t].map((ch) => (/^[A-Za-z0-9_]$/.test(ch) ? ch : '_')).join(''); if (/^[0-9]/.test(s)) s = 'X_' + s; return s.slice(0, 60); })
+    .filter((id) => id && !seen.has(id.toLowerCase()) && seen.add(id.toLowerCase()));
+}
+const inRoom = (p, room) => !!room?.cells && Array.isArray(p) && room.cells.some(([x0, y0, x1, y1]) =>
+  p[0] > room.origin[0] + x0 && p[0] < room.origin[0] + x1 && p[1] > room.origin[1] + y0 && p[1] < room.origin[1] + y1);
+// the Phases blocks the recruit placed in a room: [{name, phases: [ids]}] (their Inspector edit over their own props)
+export function phaseBlocksIn(edits, room) {
+  return (edits.added || []).filter((a) => String(a.cls || '').split('.').pop() === 'UCBPhases' && !edits.deleted?.[a.name]
+    && inRoom(edits.moved?.[a.name]?.loc || a.loc, room))
+    .map((a) => ({ name: a.name, phases: phaseIds(edits.props?.[a.name]?.Phases ?? a.props?.Phases) }));
+}
+// at least n phases the recruit wrote: a new Phases block already says "Start, Middle, End" (its class's default)
+export const ownPhases = (phases, n) => phases.length >= n && phases.join(',').toLowerCase() !== 'start,middle,end';
+const steps = (l) => [...(l.do || []), ...(l.else || [])].filter((x) => x && !['if', 'else', 'end'].includes(x.verb));
+// a rule of src that sends one of the blocks on (its next phase, or a phase by name)
+export function phaseMoved(edits, blocks, src) {
+  const names = new Set(blocks.map((b) => b.name));
+  return (edits.links || []).some((l) => l.src === src && steps(l).some((x) => x.verb === 'input' && names.has(x.target)
+    && /^(next|goto_.+)$/i.test(String(x.a || ''))));
+}
+// a rule on the k-th phase's start (k from 1) of one of the blocks, with a step of its own
+export function phaseEntered(edits, blocks, k) {
+  return blocks.some((b) => b.phases.length >= k && (edits.links || []).some((l) => l.src === b.name && l.when === 'output'
+    && String(l.port || '').toLowerCase() === ('enter_' + b.phases[k - 1]).toLowerCase()
+    // a message counts once it has its words: done on an empty one, the lesson moved on while the recruit typed
+    && steps(l).some((x) => x.verb !== 'message' || String(x.a || '').trim())));
+}
+// a pattern of the project placed with these objects in its places ({keycard: 'TutorialKeycard', ...})
+export function patternPlaced(edits, slug, slots) {
+  return (edits.logic?.instances || []).some((i) => i && i.pattern === slug
+    && Object.entries(slots).every(([k, v]) => i.slots?.[k] === v));
+}

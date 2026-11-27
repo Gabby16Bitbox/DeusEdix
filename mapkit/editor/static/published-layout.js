@@ -1,7 +1,8 @@
 // Authored tutorial placement is the baseline, not recruit work. Built additions
 // already exist as map actors: keep them out of added[] to avoid duplicate proxies.
 const clone = value => JSON.parse(JSON.stringify(value));
-const keyed = ['moved', 'deleted', 'groups', 'anims'];
+// editorNames: the stock names of the lesson doors ("Door", not "Moving block"; 27 Nov 2026), a string each
+const keyed = ['moved', 'deleted', 'groups', 'anims', 'editorNames'];
 const stable = value => value && typeof value === 'object'
   ? (Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]))) : value;
 const equal = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
@@ -12,7 +13,8 @@ export function withPublishedLayout(scratch, published) {
   for (const field of keyed) {
     const own = out[field] || {};
     out[field] = clone(published[field] || {});
-    for (const [name, entry] of Object.entries(own)) out[field][name] = { ...out[field][name], ...entry };
+    for (const [name, entry] of Object.entries(own))
+      out[field][name] = entry && typeof entry === 'object' ? { ...out[field][name], ...entry } : entry;
   }
   const pastes = new Map((published.prefabs || []).map(e => [e.pid, clone(e)]));
   for (const entry of out.prefabs || []) pastes.set(entry.pid, { ...pastes.get(entry.pid), ...entry });

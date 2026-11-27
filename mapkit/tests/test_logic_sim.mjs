@@ -280,6 +280,13 @@ test('a watched output made to happen changes the world, and its rule notices at
   assert.deepEqual(p.state().owned, ['MedKit1']);
   assert.deepEqual(lines(p), ['1.5 fire|LogicFixtures|L1|MedKit1|picked||When JC picks up MedKit1: the message Taken',
     '1.6 act|LogicFixtures|L1|message||Taken']);
+  // picked up at 0 s, before the rule's first look: the look comes first in the game, so it still runs (27 Nov 2026,
+  // the tutorial's keycard said "is not in the map: the rule never runs")
+  const early = sessionOf(fx);
+  early.fire({ thing: 'MedKit1', output: 'picked' });
+  early.scrub(0.6);
+  assert.ok(lines(early).some((l) => l.includes('fire|LogicFixtures|L1|MedKit1|picked')), lines(early).join('\n'));
+  assert.ok(!lines(early).some((l) => /hook.*missing/.test(l)), lines(early).join('\n'));
 });
 
 test('what is not there says nothing; an output the catalogue does not know, or a part of no state, is refused', () => {

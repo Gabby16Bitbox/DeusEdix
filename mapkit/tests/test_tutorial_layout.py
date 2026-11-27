@@ -19,6 +19,12 @@ for name,a in actors.items():
     if a['cls']!='DeusExMover': continue
     lo,hi=t3d.bounds(a)
     assert abs(lo[2])<.01 and abs(hi[2]-128)<.01,(name,lo,hi)
+    # the armoury's shutter (27 Nov 2026): one 128-wide slab that rises, locked until the Keycard door pattern
+    # unlocks it, and frobbable then
+    if name in m.SHUTTERS.values():
+        assert sorted(round(hi[k]-lo[k]) for k in (0,1))==[16,128],(name,lo,hi)
+        assert a['props']['bLocked']=='True' and a['props']['bFrobbable']=='True' and a['props']['InitialState']=='TriggerToggle',name
+        continue
     assert sorted(round(hi[k]-lo[k]) for k in (0,1))==[8,64]
     # a lesson's doors (room 2's button, the advanced wing's vault) open only by a rule
     assert a['props']['InitialState']==('TriggerOpenTimed' if a['props']['Tag'] in m.LESSON_DOORS.values() else 'TriggerToggle'),name

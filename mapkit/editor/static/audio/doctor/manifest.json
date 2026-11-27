@@ -190,6 +190,134 @@
     {
       "text": "Ready. The player can now enter this map.",
       "url": "/static/audio/doctor/hale_babf3018d9af869d48d6.mp3"
+    },
+    {
+      "text": "Room 1, the stores. Click the small crate to select it: it gets an outline and the Inspector on the right shows it. Drag one of the arrows to move it. W, E and R switch between moving, turning and scaling; F brings the camera to it. Put it wherever you like. The quartermaster counts crates, not where they stand.",
+      "url": "/static/audio/doctor/hale_53a1ee3d736aaacfaee3.mp3"
+    },
+    {
+      "text": "Room 2. This door does not open by hand: engineering's idea of safety. Select the button on the wall, press Connect at the top of the Inspector and click the door. DeusEdix writes the rule such a pair usually needs: when the player uses the button, open the door. No Tags, no Events, no code. My colleagues in the booth spent years on that door. Try to look impressed.",
+      "url": "/static/audio/doctor/hale_ea3081870329de53b7db.mp3"
+    },
+    {
+      "text": "Every rule of the map lives in the Logic window. Under Logic in the Inspector press Graph: the button, a wire, the door. List edits a rule as steps, Read says it in sentences. Now open its Try it tab and press the player uses the button: What happened says the door opens. Nobody started the game. Engineering calls that cheating. I call it Tuesday.",
+      "url": "/static/audio/doctor/hale_7fa75b837dae2454025a.mp3"
+    },
+    {
+      "text": "Tested, and not one trooper harmed. The paperwork is lighter too.",
+      "url": "/static/audio/doctor/hale_d63b79fe7861e6f843db.mp3"
+    },
+    {
+      "text": "Room 3. Our trooper stands there and breathes. Very professional, very dull. Select him. In the Inspector, under Animation, set When idle to GestureRight: in the game he greets you with his hand instead of just breathing. The play button next to it shows the animation here, in the editor. Morale in this room just went up.",
+      "url": "/static/audio/doctor/hale_9b50a75a013752def814.mp3"
+    },
+    {
+      "text": "Room 4. The scientist has nothing to say yet, a first for this facility. Select her and press Dialogue at the top of the Inspector (or Map > Story...). A new dialogue opens for her: write her line, add a line for JC, then Save. When JC talks to her in the game, they say your lines. Keep it polite. She reads the transcripts.",
+      "url": "/static/audio/doctor/hale_b84949c800f17efe5bbf.mp3"
+    },
+    {
+      "text": "Room 5, materials. Select the plain crate on the RECRUIT plinth. In its Textures, press Edit texture beside its skin. Paint with Brush, add a label with Text, or try the colour adjustments. Under Put it in the game choose On this object only, then Apply. Rebuild puts it in the game. The smiling crate is mine. Two eyes, one mouth, no budget overruns. I doubt you will improve on it. Do try.",
+      "url": "/static/audio/doctor/hale_bdfc7d2f684576147b53.mp3"
+    },
+    {
+      "text": "Select the wall button marked SCREENING, press Connect and click your cutscene camera: the rule plays the cutscene when the button is used. Rebuild will put both the camera and its rule in the map. In the field test, use that button to watch your film; JC gets control back afterwards. Attendance is mandatory. Applause remains voluntary, pending review.",
+      "url": "/static/audio/doctor/hale_2f3f1d31042baf487a78.mp3"
+    },
+    {
+      "text": "Time for the field test. Press Play at the top right. The editor saves your work, builds a temporary game copy and starts it inside the editor; Shift+F1 gives you the mouse back. In the game, walk through the rooms: the door button, the trooper, the scientist, your crate and the screening button. I will be on the InfoLink the whole way. I always am.",
+      "url": "/static/audio/doctor/hale_33b34470f8213ba7a655.mp3"
+    },
+    {
+      "text": "Last room, the library. Its books hold the tips that did not fit in a lesson: read them in the game (they also go into the DataVault), or select one here and read What it says in the Inspector. That concludes your training, agent. Help > Interactive tutorial brings you back here; Start over wipes the slate clean. I am logging you as competent. Do not make me revise it.",
+      "url": "/static/audio/doctor/hale_2235fae30ecb1ef83a86.mp3"
+    },
+    {
+      "text": "Welcome to the advanced wing, agent: optional, unpaid, and far more interesting. Room 8, interrogation. Mr. Duarte from the archive knows how to open the vault behind him and has decided to be difficult. Select him and press Dialogue at the top of the Inspector. Give him an opening line, then press + JC's answers and write two answers, one polite and one less so. Each answer jumps to its own label: under each label write what Duarte says back, and close each branch with End of dialogue (in + more...). Save.",
+      "url": "/static/audio/doctor/hale_bf2577a40490820b317c.mp3"
+    },
+    {
+      "text": "Room 9, the demolition range, through the vault you just opened. The panel on the wall arms the charge, and TutorialFuse is a timer of ten seconds: an invisible object, find it in the Hierarchy if you lose it. Select the panel, press Connect and click the timer: the rule starts the timer when the panel is used. If the Logic window says otherwise, choose Start the timer there.",
+      "url": "/static/audio/doctor/hale_10c321bd948ca91c8b51.mp3"
+    },
+    {
+      "text": "A timer starts nothing by itself: its end is the When of the next rule. Select TutorialFuse and, under Logic in the Inspector, choose + When it... and it runs out. In the Logic window give the rule a step on the crate TutorialBomb: An explosion there, or an effect if you prefer fireworks to craters (sparks, smoke, fire).",
+      "url": "/static/audio/doctor/hale_f2d2b6256b050a76e1df.mp3"
+    },
+    {
+      "text": "Every bomb in this building has an off switch. Usually. Select the keypad TutorialDefusePad: its code is 0451, naturally. Under Logic choose + When it... and the right code is typed, then the step Stop the timer on TutorialFuse. In the game: arm it, run to the keypad, type the code. Ten seconds, and my full confidence.",
+      "url": "/static/audio/doctor/hale_041d472a8df31e246c39.mp3"
+    },
+    {
+      "text": "Before you risk a recruit, rehearse. Select the panel, press Graph under Logic, then Try it. Press the player uses the panel, then +5 s: the fuse burns. Type the right code before the ten seconds are up, or press Next and watch What happened. When a rule does not run, Why not? says why, in plain words. It has saved me both eyebrows.",
+      "url": "/static/audio/doctor/hale_0d3b58014187e1d8cf2d.mp3"
+    },
+    {
+      "text": "Rehearsed. The crate thanks you, in its way.",
+      "url": "/static/audio/doctor/hale_9ba5b35f4e798b3c3bf2.mp3"
+    },
+    {
+      "text": "Room 11, the code lab: for what the Logic cannot say. Tools > Scripts..., name a new script and start from When triggered. Read it, change the Say line to something of yours, press Compile (Ctrl+B). Then Place in map, inside this room. It is UnrealScript, the game's own language. Errors point to their line. They are not personal.",
+      "url": "/static/audio/doctor/hale_d851904f065737ecd68f.mp3"
+    },
+    {
+      "text": "Select the button TutorialScriptButton, press Connect and click your script: when the button is used, the script is switched on. Using the button runs your script's Triggered(). Anything a script can do, a button can now do.",
+      "url": "/static/audio/doctor/hale_5dea912272a7e0298643.mp3"
+    },
+    {
+      "text": "Press Play, then open the Console: its tab is next to the Browser, at the bottom. While the game runs, type a command and press Enter: say Hello from the console, or god if room 10 is shooting at you. Your scripts' log lines show up there too.",
+      "url": "/static/audio/doctor/hale_cdcbd101c41d8c509fc8.mp3"
+    },
+    {
+      "text": "Room 12, the operations room. A mission is rarely one rule: first the briefing, then the job, then the way out. A Phases block keeps where the mission is. In Objects at the bottom, search for phases and place a Phases block on the floor of this room. Then, in the Inspector, write its Phases: Briefing, Retrieval, Extraction. Three phases, separated by commas. Field agents like their plans short.",
+      "url": "/static/audio/doctor/hale_cae2603d339e08e794ff.mp3"
+    },
+    {
+      "text": "Three phases. More planning than most of our operations get.",
+      "url": "/static/audio/doctor/hale_b4a7f5cb3ae6eb4a5d9b.mp3"
+    },
+    {
+      "text": "A phase ends when something happens. Select the BRIEFING button on the west wall, press Connect and click your Phases block: when the player uses the button, the mission goes to its next phase. If the Logic window asks, choose Go to the next phase. The briefing is over the moment someone presses the button. Like every briefing.",
+      "url": "/static/audio/doctor/hale_1c6ab336214157ca42a1.mp3"
+    },
+    {
+      "text": "Briefing over. Nobody asked a question. A first.",
+      "url": "/static/audio/doctor/hale_72e6adf8fb50bf260a1c.mp3"
+    },
+    {
+      "text": "Every phase can start something. Open the Logic tab at the bottom (or Map > Interactions...), then its Phases tab: your three phases, left to right, and what moves the mission between them. Under Retrieval press + When it starts..., then add the step A message on the screen: Get the keycard on the duty desk. It appears the moment the mission enters Retrieval, whoever moved it there.",
+      "url": "/static/audio/doctor/hale_49464337b93bc6c1c91a.mp3"
+    },
+    {
+      "text": "Orders issued. Somebody may even read them.",
+      "url": "/static/audio/doctor/hale_4c8688f91162f0c72359.mp3"
+    },
+    {
+      "text": "Rehearse it. Select the briefing button, press Graph under Logic, then Try it. Press the player uses Briefing button: What happened shows the mission moving on to Retrieval, and your message. A mission tested on paper before a single trooper is briefed. The budget committee will be furious.",
+      "url": "/static/audio/doctor/hale_b517b7b2a088e7ada40e.mp3"
+    },
+    {
+      "text": "Rehearsed, phase by phase. I have opened a planning folder in your name.",
+      "url": "/static/audio/doctor/hale_b8ece21c16ce3897a1f9.mp3"
+    },
+    {
+      "text": "Room 13, the armoury, behind the shutter at the north end of the operations room. It is locked, and some machines are built so often that DeusEdix keeps them ready. Select the shutter, press Graph under Logic, then Patterns. On Keycard door press Place...: the keycard is the one on the duty desk, the door is the shutter. Press Place. Three rules and a reminder, in one step.",
+      "url": "/static/audio/doctor/hale_d964c3b8de0f20ecc331.mp3"
+    },
+    {
+      "text": "Installed. Engineering took a week to build the last one.",
+      "url": "/static/audio/doctor/hale_709b229f3a43f6adb625.mp3"
+    },
+    {
+      "text": "Select the keycard and try it: Graph under Logic, then Try it. Press the player picks up the keycard: What happened says the shutter unlocks. A pattern is only rules, so List and Read show every one of them, and Save as pattern... in the Graph keeps a machine of your own for the next map.",
+      "url": "/static/audio/doctor/hale_29aff40a8a2ca246df0e.mp3"
+    },
+    {
+      "text": "Unlocked. The armoury is yours. Please return the keycard. Nobody ever does.",
+      "url": "/static/audio/doctor/hale_3f4818fbe433a30b360e.mp3"
+    },
+    {
+      "text": "That is the advanced wing, agent: choices that change the world, countdowns, ambushes, code of your own, missions in phases and machines off the shelf. Everything you built is in this map: Map > Story... and the Logic window (Map > Interactions..., or Graph in the Inspector) show it back. Help > Interactive tutorial brings you here again. I am revising my assessment to dangerous. It is a compliment.",
+      "url": "/static/audio/doctor/hale_27a34e656183a7ea15be.mp3"
     }
   ],
   "mix": {

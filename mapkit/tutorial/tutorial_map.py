@@ -1,5 +1,6 @@
 """DeusEdix training wing: eight compact rooms on a winding route, with stable lesson actor names, and behind
-the Library an optional advanced wing of four more (dialogue choices, timers and keypads, an ambush, scripts).
+the Library an optional advanced wing of six more (dialogue choices, timers and keypads, an ambush, scripts,
+a mission in phases, a ready-made pattern on a locked shutter).
 
 Booth proportions follow 00_Training: floor 96 above the hall, sill another 32,
 128-high glazing, 384-wide control room. Geometry is generated here; textures and
@@ -89,7 +90,7 @@ HALF = dict(CrateUnbreakableSmall=16.0, CrateUnbreakableMed=32.0,
             WHDeskLibrarySmall=27.0, WHBookstandLibrary=27.0, CoffeeTable=13.68,
             ChairLeather=23.25, Lamp1=24.39, Plant2=43.88, WaterCooler=41.57,
             OfficeChair=25.55, ComputerPersonal=7.4, BookOpen=1.42, BookClosed=1.7,
-            DataCube=2.0, UCCustomCivilian=45.13, Basketball=10.0, CrateExplosiveSmall=16.0)
+            DataCube=2.0, UCCustomCivilian=45.13, Basketball=10.0, CrateExplosiveSmall=16.0, NanoKey=3.11)
 # The original game has no RevisionDeco. Keep the lesson actor identity but
 # use its own tabletop drink prop, with the real vanilla collision height.
 COFFEE = 'RevisionDeco.Mugfull' if settings.IS_REVISION else 'Sodacan'
@@ -199,6 +200,9 @@ for i, room in enumerate(LAYOUT):
 
 # Short vestibules alternate east, south, west and north instead of lining up all eight rooms.
 LESSON_DOORS = {2: 'TutorialDoor', 8: 'TutorialVault'}
+# the armoury (room 13): one shutter that rises, locked until a rule unlocks it (the Patterns lesson's Keycard door;
+# a double door would be unlocked by half, the pattern naming one leaf)
+SHUTTERS = {12: 'TutorialArmouryDoor'}
 PASSAGES = []
 for i, passage in enumerate(TUTORIAL['passages']):
     a, b = passage['from'], passage['to']
@@ -233,7 +237,8 @@ for i, at, yaw in BOOTHS:
 LAMPS = {1: [(-80, 80), (176, -208)], 2: [(0, 0)],
          3: [(-208, 160), (-208, -160), (208, 160), (208, -160), (0, -192)],
          4: [(0, 0)], 5: [(-144, 0), (144, 0)], 7: [(0, 80)],
-         8: [(0, 40)], 9: [(-128, 0), (128, 0)], 10: [(-128, -96), (128, 96)], 11: [(-96, 0), (96, 0)]}
+         8: [(0, 40)], 9: [(-128, 0), (128, 0)], 10: [(-128, -96), (128, 96)], 11: [(-96, 0), (96, 0)],
+         12: [(-128, -96), (128, 96)], 13: [(-128, 0), (128, 0)]}
 for i, spots in LAMPS.items():
     cx, cy = ORIGINS[i]
     h = ROOMS[i][2]
@@ -268,6 +273,20 @@ for i, (mid, yaw, xf, length) in enumerate(PASSAGES):
     # the doors of a lesson open only by a rule: room 2's by the button, the advanced wing's vault by a dialogue
     lesson = i in LESSON_DOORS
     tag = LESSON_DOORS.get(i, 'TrainingDoor%d' % i)
+    if i in SHUTTERS:
+        across = ((-64, -8, 0), (64, 8, 128)) if yaw == 16384 else ((-8, -64, 0), (8, 64, 128))
+        # its pocket in the ceiling, as the leaves have theirs in the walls: the shutter rises 124 into it
+        pocket = ((-65, -9, 128), (65, 9, 256)) if yaw == 16384 else ((-9, -65, 128), (9, 65, 256))
+        s.sub(box(tuple(mid[k % 2] + c for k, c in enumerate(pocket[0][:2])) + (pocket[0][2],),
+                  tuple(mid[k % 2] + c for k, c in enumerate(pocket[1][:2])) + (pocket[1][2],), TRIM))
+        s.mover('DeusExMover', (mid[0], mid[1], 0), box(*across, DOOR), name=SHUTTERS[i], Tag=SHUTTERS[i],
+                NumKeys=2, MoveTime=1.5, StayOpenTime=5, bDynamicLightMover=False, bIsDoor=True, bFrobbable=True,
+                bLocked=True, bBreakable=False, bPickable=False, MoverEncroachType='ME_ReturnWhenEncroach',
+                InitialState='TriggerToggle', **{'KeyPos(1)': '(Z=124.000000)'})
+        s.actors[-1] = s.actors[-1].replace('End Actor',
+            "    OpeningSound=Sound'MoverSFX.door.SlideDoorOpen'\n"
+            "    ClosedSound=Sound'MoverSFX.door.SlideDoorClose'\nEnd Actor")
+        continue
     for leaf, direction in enumerate((-1, 1)):
         name = tag if leaf == 0 else tag+'Right'
         shape = reference.transformed(reference.door_shape(), geom.XForm((0, 0, 0), yaw=yaw))
@@ -374,8 +393,8 @@ s.begin_group('lab','Laboratory workstations and specimen storage','Building')
 for x in (-608,-384):
     # The computer's visible keyboard/display mesh is deeper than its collision cylinder.
     detail((x-48,-906,0),(x+48,-814,48),Mat('Uob_Consocab_D'))
-    on('ComputerPersonal',x,-860,base=48,yaw=16384)
-    on('OfficeChair',x,-792,yaw=49152)
+    on('ComputerPersonal',x,-860,base=48,yaw=32768)   # screen toward the chair at +y (the game's rule: chair at yaw - 16384)
+    on('OfficeChair',x,-792,yaw=0)
 detail((-680,-688,0),(-636,-600,96),{'all':TRIM,'+x':Mat('un_MetalDoor_A')})
 sign('RESEARCH / TRANSCRIPTS','-y',-400,-594,144,width=152)
 s.end_group()
@@ -409,7 +428,7 @@ for x,label in [(-1248,'HALE / APPROVED'),(-992,'RECRUIT / PENDING')]:
 for x,mat in [(-1328,'UN_Wall_Green'),(-1232,'WarnYeloStrip_A'),(-1136,'Uob_BlockWall_A')]:
     detail((x-32,-942,80),(x+32,-936,144),Mat(mat))
 detail((-1360,-932,0),(-1120,-884,48),Mat('Uob_Consocab_D'))
-on('OfficeChair',-1248,-828,yaw=49152)
+on('OfficeChair',-1248,-828,yaw=0)
 sign('MATERIALS / MORALE IMPROVEMENT','-x',-818,-656,180,width=192)
 s.end_group()
 on('CrateUnbreakableMed',-1248,-632,base=24,name='TutorialHaleCrate',
@@ -517,9 +536,36 @@ for x in (-1440,-1344):
 sign('CODE LAB / UNREALSCRIPT','-x',-1056,300,160,width=176)
 s.end_group()
 for x in (-1440,-1344):
-    on('ComputerPersonal',x,256,base=48,yaw=16384)
-    on('OfficeChair',x,324,yaw=49152)
+    on('ComputerPersonal',x,256,base=48,yaw=32768)   # screen toward the chair at +y (the game's rule: chair at yaw - 16384)
+    on('OfficeChair',x,324,yaw=0)
 s.actor('Button1',(-1066,440,72),name='TutorialScriptButton',rot=(0,32768,0))
+
+# Room 12, operations room: a briefing table, the BRIEFING button on the west wall (it moves the recruit's mission
+# on), and the armoury keycard on the duty desk by the shutter north (the Phases lesson, then the Patterns lesson).
+s.begin_group('operations', 'Operations room: briefing table, briefing button and duty desk', 'Building')
+detail((-1968,344,0),(-1808,456,32),WOOD)
+detail((-2144,368,40),(-2138,432,104),Mat('Uob_Consocab_D'))
+sign('BRIEFING / PRESS WHEN READY','+x',-2144,400,150,width=160)
+detail((-1760,566,0),(-1680,618,40),Mat('Uob_Consocab_D'))
+sign('OPERATIONS / MISSION PLANNING','+y',-1888,176,170,width=200)
+s.end_group()
+s.actor('Button1',(-2134,400,72),name='TutorialBriefingButton',rot=(0,0,0))
+on('NanoKey',-1720,592,base=40,name='TutorialKeycard',KeyID='TutorialArmoury',Description=text('Armoury keycard'))
+
+# Room 13, armoury: racks along both walls, a hazard line inside the shutter. Graduation happens here.
+s.begin_group('armoury', 'Armoury: racks behind the shutter', 'Building')
+for x0 in (-2140,-1676):
+    for z in (8,72,136):
+        detail((x0,840,z),(x0+40,1160,z+6))
+    for y in (840,1154):
+        for dx in (0,34):
+            detail((x0+dx,y,0),(x0+dx+6,y+6,180))
+hazard((-1952,782,0),(-1824,790,1),width=8)
+sign('ARMOURY / AUTHORIZED PERSONNEL','-y',-1888,1224,180,width=240)
+s.end_group()
+for x,y in [(-2120,920),(-2120,1080),(-1656,1000)]:
+    on('CrateUnbreakableSmall',x,y,base=78)
+on('CrateUnbreakableMed',-1760,1150)
 
 # The recruit places the PlayerStart during the reception lesson.
 s.actor('Teleporter',(-120,-170,48),name='Start',Tag='Start',bEnabled=False,rot=(0,0,0))

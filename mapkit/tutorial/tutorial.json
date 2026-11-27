@@ -24,7 +24,9 @@
   "Interrogation room",
   "Demolition range",
   "Ambush yard",
-  "Code lab"
+  "Code lab",
+  "Operations room",
+  "Armoury"
  ],
  "steps": [
   {
@@ -48,7 +50,7 @@
   {
    "room": 1,
    "title": "Select and move",
-   "text": "Room 1, the stores. Click the small crate to select it: it gets an outline and its Properties open on the right. Drag one of the arrows to move it. W, E and R switch between moving, turning and scaling; F brings the camera to it. Put it wherever you like. The quartermaster counts crates, not where they stand.",
+   "text": "Room 1, the stores. Click the small crate to select it: it gets an outline and the Inspector on the right shows it. Drag one of the arrows to move it. W, E and R switch between moving, turning and scaling; F brings the camera to it. Put it wherever you like. The quartermaster counts crates, not where they stand.",
    "check": "moved:TutorialCrate",
    "show": "select:TutorialCrate",
    "complete": "Moved. The quartermaster will count it again anyway.",
@@ -101,19 +103,37 @@
   },
   {
    "room": 2,
-   "title": "Interactions",
-   "text": "Room 2. This door does not open by hand: engineering's idea of safety. Select the button on the wall, then in its Properties press Connect to... and click the door: choose opens. You just wrote a rule: when JC uses the button, open the door. No Tags, no Events, no code. My colleagues in the booth spent years on that door. Try to look impressed.",
+   "title": "A rule without code",
+   "text": "Room 2. This door does not open by hand: engineering's idea of safety. Select the button on the wall, press Connect at the top of the Inspector and click the door. DeusEdix writes the rule such a pair usually needs: when the player uses the button, open the door. No Tags, no Events, no code. My colleagues in the booth spent years on that door. Try to look impressed.",
    "check": "link:TutorialButton:open:TutorialDoor",
    "show": "select:TutorialButton",
+   "keepClear": [
+    "TutorialButton",
+    "TutorialDoor",
+    "TutorialDoorRight"
+   ],
    "highlight": [
     "#lkconnect"
    ],
    "complete": "Connected. The engineers just exchanged a look."
   },
   {
+   "room": 2,
+   "title": "Try it without the game",
+   "text": "Every rule of the map lives in the Logic window. Under Logic in the Inspector press Graph: the button, a wire, the door. List edits a rule as steps, Read says it in sentences. Now open its Try it tab and press the player uses the button: What happened says the door opens. Nobody started the game. Engineering calls that cheating. I call it Tuesday.",
+   "check": "tried:TutorialButton",
+   "show": "select:TutorialButton",
+   "highlight": [
+    "[data-lkopen=\"graph\"]",
+    ".lw-tab[data-view=\"try\"]",
+    ".lt-happen button"
+   ],
+   "complete": "Tested, and not one trooper harmed. The paperwork is lighter too."
+  },
+  {
    "room": 3,
    "title": "A greeting",
-   "text": "Room 3. Our trooper stands there and breathes. Very professional, very dull. Select him. In his Properties, under Animation, set When idle to GestureRight: in the game he greets you with his hand instead of just breathing. The play button next to it shows the animation here, in the editor. Morale in this room just went up.",
+   "text": "Room 3. Our trooper stands there and breathes. Very professional, very dull. Select him. In the Inspector, under Animation, set When idle to GestureRight: in the game he greets you with his hand instead of just breathing. The play button next to it shows the animation here, in the editor. Morale in this room just went up.",
    "check": "idle:TutorialTrooper",
    "show": "select:TutorialTrooper",
    "highlight": [
@@ -124,7 +144,7 @@
   {
    "room": 4,
    "title": "A dialogue",
-   "text": "Room 4. The scientist has nothing to say yet, a first for this facility. Select her and press Dialogues... in her Properties (or open Map > Story). A new dialogue opens for her: write her line and an answer for JC, then Save. When JC talks to her in the game, they say your lines. Keep it polite. She reads the transcripts.",
+   "text": "Room 4. The scientist has nothing to say yet, a first for this facility. Select her and press Dialogue at the top of the Inspector (or Map > Story...). A new dialogue opens for her: write her line, add a line for JC, then Save. When JC talks to her in the game, they say your lines. Keep it polite. She reads the transcripts.",
    "check": "dialogue:TutorialScientist",
    "show": "select:TutorialScientist",
    "highlight": [
@@ -136,7 +156,7 @@
   {
    "room": 5,
    "title": "Improve on perfection",
-   "text": "Room 5, materials. Select the plain crate on the RECRUIT plinth. In Textures, press Edit beside its skin. Paint with Brush, add a label with Text, or try the colour adjustments. Under Put it in the game choose On this object only, then Apply. Rebuild puts it in the game. The smiling crate is mine. Two eyes, one mouth, no budget overruns. I doubt you will improve on it. Do try.",
+   "text": "Room 5, materials. Select the plain crate on the RECRUIT plinth. In its Textures, press Edit texture beside its skin. Paint with Brush, add a label with Text, or try the colour adjustments. Under Put it in the game choose On this object only, then Apply. Rebuild puts it in the game. The smiling crate is mine. Two eyes, one mouth, no budget overruns. I doubt you will improve on it. Do try.",
    "check": "texture:TutorialTextureCrate",
    "show": "select:TutorialTextureCrate",
    "complete": "Applied. Hm. Mine tested extremely well with the committee."
@@ -166,7 +186,7 @@
   {
    "room": 6,
    "title": "Arrange the premiere",
-   "text": "Select the wall button marked SCREENING and press Connect to.... Click your cutscene camera and choose Play the cutscene. Rebuild will put both the camera and its rule in the map. In the field test, use that button to watch your film; JC gets control back afterwards. Attendance is mandatory. Applause remains voluntary, pending review.",
+   "text": "Select the wall button marked SCREENING, press Connect and click your cutscene camera: the rule plays the cutscene when the button is used. Rebuild will put both the camera and its rule in the map. In the field test, use that button to watch your film; JC gets control back afterwards. Attendance is mandatory. Applause remains voluntary, pending review.",
    "check": "cutlink:TutorialFilmButton:6",
    "show": "select:TutorialFilmButton",
    "highlight": [
@@ -189,7 +209,7 @@
   {
    "room": 6,
    "title": "Field test",
-   "text": "Time for the field test. Press Play in the top bar. The editor saves your work and builds a temporary game copy before starting. In the game, walk through the rooms: the door button, the trooper, the scientist, your crate and the screening button. I will be on the InfoLink the whole way. I always am.",
+   "text": "Time for the field test. Press Play at the top right. The editor saves your work, builds a temporary game copy and starts it inside the editor; Shift+F1 gives you the mouse back. In the game, walk through the rooms: the door button, the trooper, the scientist, your crate and the screening button. I will be on the InfoLink the whole way. I always am.",
    "check": "clicked:playhere",
    "highlight": [
     "[data-q=\"build\"]",
@@ -200,14 +220,14 @@
   {
    "room": 7,
    "title": "The library",
-   "text": "Last room, the library. Its books hold the tips that did not fit in a lesson: read them in the game (they also go into the DataVault), or select one here and read What it says in its Properties. That concludes your training, agent. Help > Interactive tutorial brings you back here; Start over wipes the slate clean. I am logging you as competent. Do not make me revise it.",
+   "text": "Last room, the library. Its books hold the tips that did not fit in a lesson: read them in the game (they also go into the DataVault), or select one here and read What it says in the Inspector. That concludes your training, agent. Help > Interactive tutorial brings you back here; Start over wipes the slate clean. I am logging you as competent. Do not make me revise it.",
    "check": "end",
    "show": "room"
   },
   {
    "room": 8,
    "title": "Choices",
-   "text": "Welcome to the advanced wing, agent: optional, unpaid, and far more interesting. Room 8, interrogation. Mr. Duarte from the archive knows how to open the vault behind him and has decided to be difficult. Select him and open Dialogues... Give him an opening line, then press + JC's answers and write two answers, one polite and one less so. Each answer jumps to its own label: under each label write what Duarte says back, and close each branch with End of dialogue (in + more...). Save.",
+   "text": "Welcome to the advanced wing, agent: optional, unpaid, and far more interesting. Room 8, interrogation. Mr. Duarte from the archive knows how to open the vault behind him and has decided to be difficult. Select him and press Dialogue at the top of the Inspector. Give him an opening line, then press + JC's answers and write two answers, one polite and one less so. Each answer jumps to its own label: under each label write what Duarte says back, and close each branch with End of dialogue (in + more...). Save.",
    "check": "choice:TutorialInformant",
    "show": "select:TutorialInformant",
    "highlight": [
@@ -250,7 +270,7 @@
   {
    "room": 9,
    "title": "Countdown",
-   "text": "Room 9, the demolition range, through the vault you just opened. The panel on the wall arms the charge, and TutorialFuse is a timer of ten seconds: an invisible object, find it in the Hierarchy if you lose it. Select the panel, press Connect to..., click the timer and choose Start the timer.",
+   "text": "Room 9, the demolition range, through the vault you just opened. The panel on the wall arms the charge, and TutorialFuse is a timer of ten seconds: an invisible object, find it in the Hierarchy if you lose it. Select the panel, press Connect and click the timer: the rule starts the timer when the panel is used. If the Logic window says otherwise, choose Start the timer there.",
    "check": "link:TutorialArmPanel:timerstart:TutorialFuse",
    "show": "select:TutorialArmPanel",
    "highlight": [
@@ -262,7 +282,7 @@
   {
    "room": 9,
    "title": "When it runs out",
-   "text": "A timer starts nothing by itself: its end is the When of the next rule. Select TutorialFuse and, in its Interactions, add a rule When it runs out on the crate TutorialBomb: An explosion there, or an effect if you prefer fireworks to craters (sparks, smoke, fire).",
+   "text": "A timer starts nothing by itself: its end is the When of the next rule. Select TutorialFuse and, under Logic in the Inspector, choose + When it... and it runs out. In the Logic window give the rule a step on the crate TutorialBomb: An explosion there, or an effect if you prefer fireworks to craters (sparks, smoke, fire).",
    "check": "linkwhen:TutorialFuse:finished:explode,effect,blow:TutorialBomb",
    "show": "select:TutorialFuse",
    "highlight": [
@@ -275,7 +295,7 @@
   {
    "room": 9,
    "title": "Defuse",
-   "text": "Every bomb in this building has an off switch. Usually. Select the keypad TutorialDefusePad: its code is 0451, naturally. Add a rule When the right code is typed: Stop the timer TutorialFuse. In the game: arm it, run to the keypad, type the code. Ten seconds, and my full confidence.",
+   "text": "Every bomb in this building has an off switch. Usually. Select the keypad TutorialDefusePad: its code is 0451, naturally. Under Logic choose + When it... and the right code is typed, then the step Stop the timer on TutorialFuse. In the game: arm it, run to the keypad, type the code. Ten seconds, and my full confidence.",
    "check": "link:TutorialDefusePad:timerstop:TutorialFuse",
    "show": "select:TutorialDefusePad",
    "highlight": [
@@ -285,6 +305,20 @@
    "complete": "Defused. My confidence was mostly sincere.",
    "advanced": true,
    "when": "code"
+  },
+  {
+   "room": 9,
+   "title": "Rehearse the bomb",
+   "text": "Before you risk a recruit, rehearse. Select the panel, press Graph under Logic, then Try it. Press the player uses the panel, then +5 s: the fuse burns. Type the right code before the ten seconds are up, or press Next and watch What happened. When a rule does not run, Why not? says why, in plain words. It has saved me both eyebrows.",
+   "check": "tried:TutorialArmPanel",
+   "show": "select:TutorialArmPanel",
+   "highlight": [
+    "[data-lkopen=\"graph\"]",
+    ".lw-tab[data-view=\"try\"]",
+    ".lt-happen button"
+   ],
+   "complete": "Rehearsed. The crate thanks you, in its way.",
+   "advanced": true
   },
   {
    "room": 10,
@@ -303,7 +337,7 @@
   {
    "room": 11,
    "title": "Your first script",
-   "text": "Room 11, the code lab: for what the Interactions cannot say. Tools > Scripts..., name a new script and start from When triggered. Read it, change the Say line to something of yours, press Compile (Ctrl+B). Then Place in map, inside this room. It is UnrealScript, the game's own language. Errors point to their line. They are not personal.",
+   "text": "Room 11, the code lab: for what the Logic cannot say. Tools > Scripts..., name a new script and start from When triggered. Read it, change the Say line to something of yours, press Compile (Ctrl+B). Then Place in map, inside this room. It is UnrealScript, the game's own language. Errors point to their line. They are not personal.",
    "check": "scriptplaced:11",
    "show": "room",
    "complete": "Compiled and placed. Somewhere a programmer felt a disturbance.",
@@ -312,7 +346,7 @@
   {
    "room": 11,
    "title": "Wire it",
-   "text": "Connect the button TutorialScriptButton to your script: Connect to..., click the script, choose Switch on. Using the button runs your script's Triggered(). Anything a script can do, a button can now do.",
+   "text": "Select the button TutorialScriptButton, press Connect and click your script: when the button is used, the script is switched on. Using the button runs your script's Triggered(). Anything a script can do, a button can now do.",
    "check": "linkscript:TutorialScriptButton",
    "show": "select:TutorialScriptButton",
    "highlight": [
@@ -324,16 +358,119 @@
   {
    "room": 11,
    "title": "Live",
-   "text": "Last one. Press Play, then open the Console: a tab next to the Browser, or Window > Console. While the game runs, type a command and press Enter: say Hello from the console, or god if room 10 is shooting at you. Your scripts' log lines show up there too.",
+   "text": "Press Play, then open the Console: its tab is next to the Browser, at the bottom. While the game runs, type a command and press Enter: say Hello from the console, or god if room 10 is shooting at you. Your scripts' log lines show up there too.",
    "check": "console",
    "show": null,
    "complete": "You can talk to the game while it runs. Use that power responsibly, or at least quietly.",
    "advanced": true
   },
   {
-   "room": 11,
+   "room": 12,
+   "title": "A mission in phases",
+   "text": "Room 12, the operations room. A mission is rarely one rule: first the briefing, then the job, then the way out. A Phases block keeps where the mission is. In Objects at the bottom, search for phases and place a Phases block on the floor of this room. Then, in the Inspector, write its Phases: Briefing, Retrieval, Extraction. Three phases, separated by commas. Field agents like their plans short.",
+   "check": "phases:12:3",
+   "show": "room",
+   "highlight": [
+    ".btab[data-tab=\"objects\"]",
+    "#search"
+   ],
+   "complete": "Three phases. More planning than most of our operations get.",
+   "advanced": true
+  },
+  {
+   "room": 12,
+   "title": "Moving it on",
+   "text": "A phase ends when something happens. Select the BRIEFING button on the west wall, press Connect and click your Phases block: when the player uses the button, the mission goes to its next phase. If the Logic window asks, choose Go to the next phase. The briefing is over the moment someone presses the button. Like every briefing.",
+   "check": "phasemove:TutorialBriefingButton",
+   "keepClear": [
+    "TutorialBriefingButton"
+   ],
+   "show": "select:TutorialBriefingButton",
+   "highlight": [
+    "#lkconnect"
+   ],
+   "complete": "Briefing over. Nobody asked a question. A first.",
+   "advanced": true
+  },
+  {
+   "room": 12,
+   "title": "When a phase starts",
+   "text": "Every phase can start something. Open the Logic tab at the bottom (or Map > Interactions...), then its Phases tab: your three phases, left to right, and what moves the mission between them. Under Retrieval press + When it starts..., then add the step A message on the screen: Get the keycard on the duty desk. It appears the moment the mission enters Retrieval, whoever moved it there.",
+   "check": "phaseenter:12:2",
+   "keepClear": [
+    "TutorialBriefingButton"
+   ],
+   "show": "room",
+   "highlight": [
+    ".lw-tab[data-view=\"phases\"]",
+    ".lp-add",
+    "select[data-lkadd]"
+   ],
+   "complete": "Orders issued. Somebody may even read them.",
+   "advanced": true
+  },
+  {
+   "room": 12,
+   "title": "Rehearse the mission",
+   "text": "Rehearse it. Select the briefing button, press Graph under Logic, then Try it. Press the player uses Briefing button: What happened shows the mission moving on to Retrieval, and your message. A mission tested on paper before a single trooper is briefed. The budget committee will be furious.",
+   "check": "tried:TutorialBriefingButton",
+   "keepClear": [
+    "TutorialBriefingButton"
+   ],
+   "show": "select:TutorialBriefingButton",
+   "highlight": [
+    "[data-lkopen=\"graph\"]",
+    ".lw-tab[data-view=\"try\"]",
+    ".lt-happen button"
+   ],
+   "complete": "Rehearsed, phase by phase. I have opened a planning folder in your name.",
+   "advanced": true
+  },
+  {
+   "room": 13,
+   "title": "Off the shelf",
+   "text": "Room 13, the armoury, behind the shutter at the north end of the operations room. It is locked, and some machines are built so often that DeusEdix keeps them ready. Select the shutter, press Graph under Logic, then Patterns. On Keycard door press Place...: the keycard is the one on the duty desk, the door is the shutter. Press Place. Three rules and a reminder, in one step.",
+   "check": "pattern:keycard-door:keycard=TutorialKeycard,door=TutorialArmouryDoor",
+   "show": "select:TutorialArmouryDoor",
+   "camera": {
+    "from": [
+     -1760,
+     470,
+     120
+    ],
+    "at": [
+     -1888,
+     700,
+     64
+    ]
+   },
+   "highlight": [
+    "[data-lkopen=\"graph\"]",
+    ".lw-patsbtn",
+    "[data-pat=\"choose\"]",
+    "[data-pat=\"place\"]"
+   ],
+   "complete": "Installed. Engineering took a week to build the last one.",
+   "advanced": true
+  },
+  {
+   "room": 13,
+   "title": "Try the machine",
+   "text": "Select the keycard and try it: Graph under Logic, then Try it. Press the player picks up the keycard: What happened says the shutter unlocks. A pattern is only rules, so List and Read show every one of them, and Save as pattern... in the Graph keeps a machine of your own for the next map.",
+   "check": "tried:TutorialKeycard",
+   "show": "select:TutorialKeycard",
+   "highlight": [
+    "[data-lkopen=\"graph\"]",
+    ".lw-tab[data-view=\"try\"]",
+    ".lt-happen button"
+   ],
+   "complete": "Unlocked. The armoury is yours. Please return the keycard. Nobody ever does.",
+   "advanced": true
+  },
+  {
+   "room": 13,
    "title": "Graduation",
-   "text": "That is the advanced wing, agent: choices that change the world, countdowns, ambushes, and code of your own. Everything you built is in this map: Map > Story and each object's Interactions show it back. Help > Interactive tutorial brings you here again. I am revising my assessment to dangerous. It is a compliment.",
+   "text": "That is the advanced wing, agent: choices that change the world, countdowns, ambushes, code of your own, missions in phases and machines off the shelf. Everything you built is in this map: Map > Story... and the Logic window (Map > Interactions..., or Graph in the Inspector) show it back. Help > Interactive tutorial brings you here again. I am revising my assessment to dangerous. It is a compliment.",
    "check": "end",
    "show": "room",
    "advanced": true
@@ -356,7 +493,10 @@
   "defusePad": "TutorialDefusePad",
   "ambushZone": "TutorialAmbushZone",
   "ambusher": "TutorialAmbusher0",
-  "scriptButton": "TutorialScriptButton"
+  "scriptButton": "TutorialScriptButton",
+  "briefingButton": "TutorialBriefingButton",
+  "keycard": "TutorialKeycard",
+  "armouryDoor": "TutorialArmouryDoor"
  },
  "layout": [
   {
@@ -760,6 +900,70 @@
      60
     ]
    }
+  },
+  {
+   "label": "Operations room / missions in phases",
+   "origin": [
+    -1888,
+    400
+   ],
+   "size": [
+    512,
+    448,
+    240
+   ],
+   "cells": [
+    [
+     -256,
+     -224,
+     256,
+     224
+    ]
+   ],
+   "camera": {
+    "from": [
+     -1700,
+     260,
+     170
+    ],
+    "at": [
+     -2040,
+     540,
+     20
+    ]
+   }
+  },
+  {
+   "label": "Armoury / ready-made machines",
+   "origin": [
+    -1888,
+    1000
+   ],
+   "size": [
+    512,
+    448,
+    256
+   ],
+   "cells": [
+    [
+     -256,
+     -224,
+     256,
+     224
+    ]
+   ],
+   "camera": {
+    "from": [
+     -1700,
+     820,
+     190
+    ],
+    "at": [
+     -1900,
+     1080,
+     50
+    ]
+   }
   }
  ],
  "revision": 7,
@@ -880,6 +1084,26 @@
    "to": [
     -1280,
     592
+   ]
+  },
+  {
+   "from": [
+    -1504,
+    400
+   ],
+   "to": [
+    -1632,
+    400
+   ]
+  },
+  {
+   "from": [
+    -1888,
+    624
+   ],
+   "to": [
+    -1888,
+    776
    ]
   }
  ],

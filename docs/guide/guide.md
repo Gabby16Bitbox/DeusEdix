@@ -82,19 +82,24 @@ rooms for conversation, materials and reading. Observation glass is used in rece
 
 1. **Reception**: fly around the editor; meet Hale behind the original training observation window.
 2. **Stores**: select and move a crate, then place a new crate on top of the Crate stockpile platform around the corner. Pulsing circles guide you from the Objects search to the crate and the drop zone.
-3. **Door systems**: connect the wall button to either leaf of the double door; both leaves open together.
+3. **Door systems**: select the wall button, press **Connect** at the top of the Inspector and click
+   either leaf of the double door; DeusEdix writes the usual rule and both leaves open together. Then
+   **Graph** under Logic opens the Logic window: in **Try it**, press *the player uses Door button* and
+   **What happened** shows the door opening, without starting the game.
 4. **Drill hall**: give the trooper a greeting animation in the horseshoe practice course.
-5. **Lab office**: write a dialogue for the scientist.
-6. **Materials workshop**: select the plain crate, open **Textures > Edit**, paint its skin and
+5. **Lab office**: select the scientist, press **Dialogue** at the top of the Inspector and write her lines.
+6. **Materials workshop**: select the plain crate, press **Edit texture** in its Textures, paint its skin and
    choose **On this object only > Apply**. Hale's smiling demonstration crate is beside it.
    Merely saving a picture in My textures does not complete this exercise.
 7. **Film stage**: frame *The Last Cup*, a guarded mug of coffee. **Tools > Add a cutscene camera**
    (or **+ Cutscene**) records the first view. Move the playhead to about four seconds, move the
    camera or change its framing, and press **K** for another key. Play the complete preview, then
-   connect the **SCREENING** button to the camera with **Play the cutscene**. The exercise checks
-   for two distinct keys in the stage, a preview of the current shot and a working button rule.
-8. **Field test and library**: **Apply in game** in Story, **Rebuild**, then **Play from here**.
-   Test the door, greeting, dialogue, painted crate and screening button; finish with the library's tips.
+   select the **SCREENING** button, press **Connect** and click the camera: the rule plays the cutscene.
+   The exercise checks for two distinct keys in the stage, a preview of the current shot and a working
+   button rule.
+8. **Field test and library**: press **Play** at the top right. The editor saves, builds a temporary
+   game copy and starts it inside the editor (**Shift+F1** gives the mouse back). Test the door,
+   greeting, dialogue, painted crate and screening button; finish with the library's six books.
 
 The map is generated locally from the script in `tools/mapkit/tutorial/` and the installed game's
 assets. Reception, observation booths and door leaves reuse selected architecture from the local
@@ -107,12 +112,20 @@ basics. Every basic step offers **Advanced ›**, and **Advanced wing** sits nex
 counts the training and the wing apart and never moves from one to the other by itself:
 
 - **Interrogation**: a dialogue with **JC's answers** (choices), a consequence that opens the vault, and
-  a story flag the informant remembers next time.
-- **Demolition range**: a timer that counts down, what happens when it runs out, and a keypad that
-  defuses the bomb.
+  a story state the informant remembers next time.
+- **Demolition range**: a timer that counts down, what happens when it runs out (**+ When it...**
+  under Logic), and a keypad that defuses the bomb; then the bomb is rehearsed in **Try it**, with
+  **+5 s** and **Next**, and **Why not?** explains a rule that did not run.
 - **Ambush yard**: a trigger zone that sends two attackers at JC.
-- **Code lab**: your first script (**Tools > Scripts**), wired to a button with an interaction, then
+- **Code lab**: your first script (**Tools > Scripts**), wired to a button with **Connect**, then
   tried live with the **Console** while the game runs.
+- **Operations room**: a mission in phases. A **Phases** block named Briefing, Retrieval, Extraction, a
+  button that moves the mission on (**Connect**, then *Go to the next phase*), and a message when
+  Retrieval starts (**+ When it starts...** in the **Phases** tab of the Logic panel); then the
+  mission is rehearsed in **Try it**.
+- **Armoury**: a machine off the shelf. The **Keycard door** pattern (**Patterns** in the Logic graph)
+  placed on the armoury's locked shutter with the keycard from the duty desk: three rules and a
+  reminder in one step, then tried in **Try it**.
 
 Dr. Hale speaks his lines (his voice is in the editor and in the game). The speaker button in the head
 of his panel (**Mute tutorial audio**) silences his voice and the background music.

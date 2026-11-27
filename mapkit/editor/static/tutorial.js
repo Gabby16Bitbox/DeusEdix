@@ -5,7 +5,8 @@
 // map's changes, the way the game's own training notices what JC does. The steps are in
 // tutorial/tutorial.json; the guide's InfoLinks in the game are the map's story (tutorial/story.json).
 
-import { crateOnStockpile, textureDone, roomCameras, previewedShot, screeningLinked, playerStartInRoom } from './tutorial-checks.js';
+import { crateOnStockpile, textureDone, roomCameras, previewedShot, screeningLinked, playerStartInRoom,
+  phaseBlocksIn, ownPhases, phaseMoved, phaseEntered, patternPlaced } from './tutorial-checks.js';
 import { lessonCues, focusLesson } from './tutorial-focus.js';
 import { createTutorialPanel } from './tutorial-panel.js';
 import { isTrainingProject } from './projects.js';
@@ -276,6 +277,8 @@ function check(c) {
         x.type === 'line' && x.who === who && String(x.text || '').trim())));
   }
   if (kind === 'clicked') return !!clicked[a[0]];
+  // something made to happen in the Logic window's Try it while this exercise is the one shown (27 Nov 2026)
+  if (kind === 'tried') return !!clicked['tried' + step];
   // ---- the advanced wing (optional): dialogue choices, timers, zones, scripts, the Console
   const saved = (owner) => {
     const st = window.__story?.data?.();
@@ -321,6 +324,12 @@ function check(c) {
     return rules.some((l) => l.src === a[0] && (l.do || []).some((d) => names.has(d.target)));
   }
   if (kind === 'console') return !!clicked.console;
+  // ---- the operations room and the armoury (27 Nov 2026): a mission in phases, a ready-made pattern
+  const opsRoom = () => T.layout[T.steps[step]?.room ?? 12];
+  if (kind === 'phases') return phaseBlocksIn(edits, T.layout[+a[0]]).some((b) => ownPhases(b.phases, +a[1]));
+  if (kind === 'phasemove') return phaseMoved(edits, phaseBlocksIn(edits, opsRoom()), a[0]);
+  if (kind === 'phaseenter') return phaseEntered(edits, phaseBlocksIn(edits, T.layout[+a[0]]), +a[1]);
+  if (kind === 'pattern') return patternPlaced(edits, a[0], Object.fromEntries(a[1].split(',').map((p) => p.split('='))));
   return false;
 }
 // the Console sends a command to the running game (console.js): the last advanced exercise
@@ -328,6 +337,10 @@ window.addEventListener('deusedix:console-command', () => { if (E()?.script === 
 window.addEventListener('deusedix:play-state', e => {
   if (E()?.script === T?.script && e.detail.phase === 'running' && !e.detail.error) clicked.playhere = true;
 });
+// Try it (logic-try.js): a happening pressed, or what the game decides, for the "tried" exercises
+document.addEventListener('click', e => {
+  if (T && E()?.script === T.script && e.target?.closest?.('.lt-happen button, .lt-decide button')) clicked['tried' + step] = true;
+}, true);
 // Re-evaluate after UI handlers finish, including close, cancel, and keyboard actions.
 for (const event of ['click', 'change', 'input', 'keyup']) document.addEventListener(event, () => setTimeout(tick, 0));
 

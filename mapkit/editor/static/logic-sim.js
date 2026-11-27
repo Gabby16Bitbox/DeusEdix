@@ -1274,6 +1274,11 @@ function newRun(S) {
     if (e.hears === 'world') { worldHeard(h); return; }      // the world (P9 slice 3): the rules hear it themselves
     if (e.hears === 'start' || !present(h.thing)) return;    // the map starts by itself; what is not there says nothing
     const thing = nameOf(h.thing), by = h.by ?? setOffBy(SET_OFF_BY[e.hears], thing) ?? S.player;
+    // the game's first look comes before the player can do anything: a rule watching this thing that has not looked
+    // yet notes it as it was (27 Nov 2026: a keycard picked up at 0 s read as "not in the map" at the first look)
+    rules.forEach((r, i) => {
+      if (r.hears === 'watch' && !r.every && !rs[i].polled && low(r.source) === low(thing)) Object.assign(rs[i], { polled: true, was: watching(r) });
+    });
     for (const [part, into] of CHANGES[h.output] || []) { if (into) st[part].set(thing, true); else st[part].delete(thing); }
     if (h.output === 'arrived' && sent.has(thing)) st.at.set(thing, sent.get(thing));
     if (h.output === 'picked') pickedUp(thing);

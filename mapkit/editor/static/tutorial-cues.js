@@ -1,12 +1,15 @@
 // Resolve the next action from live UI/data. Closing a panel naturally returns
 // to its opener; a click alone never marks an unfinished exercise complete.
-import { roomCameras, movingShot } from './tutorial-checks.js';
+import { roomCameras, movingShot, phaseBlocksIn, ownPhases } from './tutorial-checks.js';
 
 export function lessonCues(step, env = window, doc = document) {
   const ed = env.__editor, story = env.__story;
   const all = s => [...doc.querySelectorAll(s)];
   const visible = e => !!e && e.getClientRects().length > 0 && !e.closest('[hidden]');
   const first = s => all(s).find(visible);
+  // the Logic window docked in the bottom panel while another tab of it is in front
+  const docked = () => !first('.lw-tabs') && all('#ws-panel-logic[hidden] .lw-tabs').length > 0;
+  const logicTab = () => cue('#ws-tab-logic', 'Open the Logic tab below.');
   // the patch of floor the room's camera looks at, for steps that ask for a click there
   // (the whole room cannot be drawn: Show me puts the camera inside it)
   const at = step.trainingRoom?.camera?.at;
@@ -43,7 +46,7 @@ export function lessonCues(step, env = window, doc = document) {
     return cue(null, 'Left-click inside the yellow circle to place the Player start. No link to JC is needed.', world);
   }
   if (kind === 'dialogue') {
-    if (!first('#story.open:not(.peek)')) return selected(name) ? cue('#bstory', 'Open Dialogues for this character.') : choose(name);
+    if (!first('#story.open:not(.peek)')) return selected(name) ? cue('#bstory', 'Press Dialogue for this character.') : choose(name);
     const dialogues = story?.data()?.dialogues || [];
     const index = dialogues.findIndex(d => d.owner === name);
     if (index < 0) return first('#st-owner') ? choice('#st-owner', [name], 'Choose the tutorial scientist as Speaker.') : cue('#st-newd', 'Create a new dialogue.');
@@ -75,7 +78,7 @@ export function lessonCues(step, env = window, doc = document) {
       const action = rule.do.findIndex(a => targets.includes(a.target));
       if (!verbs.includes(rule.do[action].verb)) return choice(`${prefix} [data-lkv="${action}"]`, verbs, `Choose ${verbs.map(v => VERB_TEXT[v] || v).join(' or ')}.`);
     }
-    return cue('#lkconnect', targetHint || 'Press Connect to… and click the indicated target.');
+    return cue('#lkconnect', targetHint || 'Press Connect and click the indicated target.');
   };
   if (kind === 'link') return ruleCue(name, [target, ...(step.aliases || [])], [step.when || 'used'], [step.check.split(':')[2]]);
   if (kind === 'linkwhen') { const [, src, when, verbs, tgt] = step.check.split(':'); return ruleCue(src, [tgt], [when], verbs.split(',')); }
@@ -83,11 +86,11 @@ export function lessonCues(step, env = window, doc = document) {
   if (kind === 'linkscript') {
     const names = placedScripts().map(a => a.name);
     if (!names.length) return cue(null, 'Place your script in the code lab first (previous step).');
-    return ruleCue(name, names, null, ['on'], 'Press Connect to… and click your script.');
+    return ruleCue(name, names, null, ['on'], 'Press Connect and click your script.');
   }
   // the dialogue exercises: the Story open on this character's dialogue, then each piece in the order of the text
   const dialogueOf = (owner, who) => {
-    if (!first('#story.open:not(.peek)')) return { cue: selected(owner) ? cue('#bstory', 'Open Dialogues for this character.') : choose(owner) };
+    if (!first('#story.open:not(.peek)')) return { cue: selected(owner) ? cue('#bstory', 'Press Dialogue for this character.') : choose(owner) };
     const dialogues = story?.data()?.dialogues || [];
     const index = dialogues.findIndex(d => d.owner === owner);
     if (index < 0) return { cue: first('#st-owner') ? choice('#st-owner', [owner], `Choose ${who} as Speaker.`) : cue('#st-newd', 'Create a new dialogue.') };
@@ -183,13 +186,64 @@ export function lessonCues(step, env = window, doc = document) {
       const action = rule.do.findIndex(a => a.target === destination);
       return choice(`${prefix} [data-lkv="${action}"]`, kind === 'link' ? ['open'] : ['cutplay'], kind === 'link' ? 'Choose Opens.' : 'Choose Play the cutscene.');
     }
-    return cue('#lkconnect', 'Press Connect to… to choose the target.');
+    return cue('#lkconnect', 'Press Connect, then click the target.');
   }
+  // ---- the operations room (27 Nov 2026): a Phases block placed and named, a button that moves it on, a rule when
+  // its second phase starts
+  if (kind === 'phases' || kind === 'phasemove' || kind === 'phaseenter') {
+    const blocks = phaseBlocksIn(ed?.edits || {}, step.trainingRoom);
+    const block = blocks.find((b) => ownPhases(b.phases, 3)) || blocks[0];
+    if (kind === 'phases' || !block) {
+      if (!block) {
+        if (!first('.btab[data-tab="objects"].on')) return cue('.btab[data-tab="objects"]', 'Open Objects.');
+        if (!/phase/i.test(first('#search')?.value || '')) return cue('#search', 'Search for phases.');
+        if (!first('#palette .item.active[data-cls$="UCBPhases"]')) return cue('#palette .item[data-cls$="UCBPhases"]', 'Choose Phases.');
+        return cue(null, 'Click the floor of the operations room to place the Phases block.', world);
+      }
+      if (!selected(block.name)) return cue(null, 'Select your Phases block.', { actor: block.name });
+      return cue('#details .row:has(> label[data-prop="Phases"]) input, #details .row:has(> label[data-prop="Phases"]) textarea',
+        'Write its Phases: Briefing, Retrieval, Extraction.');
+    }
+    if (kind === 'phasemove') {
+      if (ed?.pickingInteraction) return cue(null, 'Click your Phases block.', { actor: block.name });
+      if (!selected(name)) return choose(name);
+      return cue('#lkconnect', 'Press Connect, then click your Phases block.');
+    }
+    const port = `Enter_${block.phases[1] || ''}`;
+    const rule = (ed?.edits?.links || []).find((l) => l.src === block.name && l.when === 'output' && String(l.port || '').toLowerCase() === port.toLowerCase());
+    if (rule && first('select[data-lkadd]')) return choice('select[data-lkadd]', ['message'], 'Add the step A message on the screen, then write the message.');
+    if (docked()) return logicTab();
+    if (!first('.lw-tab[data-view="phases"]')) {
+      if (first('.mb-item[data-label="Interactions..."]')) return cue('.mb-item[data-label="Interactions..."]', 'Choose Interactions…');
+      return cue('.mb-menu[data-menu="Map"] .mb-title', 'Open the Map menu.');
+    }
+    if (!first('.lw-tab[data-view="phases"].on')) return cue('.lw-tab[data-view="phases"]', 'Open the Phases tab.');
+    return cue(`.lp-add[data-port="${port}"]`, 'Press + When it starts… under the second phase.');
+  }
+  // ---- the armoury: the Keycard door pattern placed on the shutter (pattern:<slug>:<place>=<object>,...)
+  if (kind === 'pattern') {
+    const slug = name, want = Object.fromEntries(String(step.check.split(':')[2] || '').split(',').map((p) => p.split('=')));
+    if (docked()) return logicTab();
+    if (!first('.lw-patsbtn')) {
+      if (first('.lw-tab[data-view="graph"]')) return cue('.lw-tab[data-view="graph"]', 'Open the Graph tab.');
+      return selected(want.door) ? cue('[data-lkopen="graph"]', 'Press Graph under Logic.') : choose(want.door);
+    }
+    if (!first('.lw-pats .lw-pat')) return cue('.lw-patsbtn', 'Press Patterns.');
+    const open = first(`.lw-pats .lw-pat.open[data-slug="${slug}"]`);
+    if (!open) return cue(`.lw-pats .lw-pat[data-slug="${slug}"] [data-pat="choose"]`, 'Press Place… on Keycard door.');
+    for (const [slot, value] of Object.entries(want)) {
+      const field = first(`.lw-pats .lw-pat.open select[data-slot="${slot}"]`);
+      if (field && field.value !== value) return choice(`.lw-pats .lw-pat.open select[data-slot="${slot}"]`, [value], `Choose the ${slot === 'door' ? 'shutter' : slot}.`);
+    }
+    return cue('.lw-pats [data-pat="place"]', 'Press Place.');
+  }
+  // the very first lesson only asks to fly around: nothing to click, so no "Click here" on the floor
+  if (kind === 'fly') return cue(null, '');
   if (kind === 'idle') return selected(name) ? choice('#anidle', ['GestureRight'], 'Choose GestureRight in When idle.', 'When idle') : choose(name);
   if (kind === 'moved') return cue(null, selected(name) ? 'Drag a movement arrow to move the crate.' : 'Select the crate.', world);
   if (kind === 'texture') {
     const te = env.__texedit?.state;
-    if (!te?.open) return selected(name) ? cue('[data-texedit]', 'Open Edit beside the crate’s texture.') : choose(name);
+    if (!te?.open) return selected(name) ? cue('[data-texedit]', 'Press Edit texture beside the crate’s skin.') : choose(name);
     if (!te.dirty) return cue(first('#te-model.te-main') ? '#te-model-view' : '#te-view', 'Paint on the texture or model.');
     if (!first('input[name="te-to"][value="one"]:checked')) return cue('input[name="te-to"][value="one"]', 'Choose This object.');
     return cue('#te-apply', te.saving ? 'Applying the texture…' : 'Apply the painted texture.');
@@ -207,6 +261,17 @@ export function lessonCues(step, env = window, doc = document) {
   // Play now saves and builds the temporary game copy itself. The old lesson
   // pointed at two obsolete quick-menu buttons and could never notice Play.
   if (kind === 'clicked' && name === 'playhere') return cue(playButton(), 'Press Play to test your training map.');
+  // Try it in the Logic window (27 Nov 2026): the object's Graph, the Try it tab, then something made to happen
+  if (kind === 'tried') {
+    if (!selected(name)) return choose(name);
+    if (docked()) return logicTab();
+    if (!first('.lw-tab[data-view="try"]')) return cue('[data-lkopen="graph"]', 'Press Graph under Logic.');
+    if (!first('.lw-tab[data-view="try"].on')) return cue('.lw-tab[data-view="try"]', 'Open the Try it tab.');
+    // the happening that names this object (Try it lists the whole map's)
+    const label = ed?.edits?.editorNames?.[name];
+    const mine = label && all('.lt-happen button[data-fire]').find((b) => visible(b) && (b.textContent || '').includes(label));
+    return cue(mine ? `.lt-happen button[data-fire="${mine.dataset.fire}"]` : '.lt-happen button', 'Press what happens, then read What happened.');
+  }
   const selector = (step.highlight || []).find(s => first(s)) || step.highlight?.[0];
   return cue(selector, '', selector ? null : world);
 }

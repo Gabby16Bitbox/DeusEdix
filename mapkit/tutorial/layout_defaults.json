@@ -84,7 +84,7 @@
     ],
     "rot": [
      0,
-     0,
+     32768,
      0
     ],
     "orig": [
@@ -102,7 +102,7 @@
     ],
     "rot": [
      0,
-     2731,
+     32768,
      0
     ],
     "orig": [
@@ -583,8 +583,8 @@
    "OfficeChair5": {
     "cls": "OfficeChair",
     "loc": [
-     -1120,
-     312,
+     -1104,
+     324,
      25.5
     ],
     "rot": [
@@ -594,7 +594,7 @@
     ],
     "orig": [
      -1344,
-     312,
+     324,
      25.549999
     ]
    },
@@ -602,7 +602,7 @@
     "cls": "OfficeChair",
     "loc": [
      -1440,
-     312,
+     324,
      25.5
     ],
     "rot": [
@@ -612,7 +612,7 @@
     ],
     "orig": [
      -1440,
-     312,
+     324,
      25.549999
     ]
    },
@@ -620,17 +620,17 @@
     "cls": "ComputerPersonal",
     "loc": [
      -1104,
-     244,
+     256,
      55.4
     ],
     "rot": [
      0,
-     0,
+     32768,
      0
     ],
     "orig": [
      -1344,
-     244,
+     256,
      55.400002
     ]
    },
@@ -638,17 +638,17 @@
     "cls": "ComputerPersonal",
     "loc": [
      -1440,
-     244,
+     256,
      55.4
     ],
     "rot": [
      0,
-     0,
+     32768,
      0
     ],
     "orig": [
      -1440,
-     244,
+     256,
      55.400002
     ]
    },
@@ -1432,6 +1432,22 @@
      45.1
     ]
    }
+  },
+  "editorNames": {
+   "TutorialDoor": "Door",
+   "TutorialDoorRight": "Door, right leaf",
+   "TutorialVault": "Vault door",
+   "TutorialVaultRight": "Vault door, right leaf",
+   "TutorialButton": "Door button",
+   "TutorialArmPanel": "Arm panel",
+   "TutorialFilmButton": "Screening button",
+   "TutorialScriptButton": "Script button",
+   "TutorialDefusePad": "Defuse keypad",
+   "TutorialBomb": "Bomb crate",
+   "TutorialAmbushZone": "Ambush zone",
+   "TutorialBriefingButton": "Briefing button",
+   "TutorialKeycard": "Armoury keycard",
+   "TutorialArmouryDoor": "Armoury shutter"
   }
  },
  "prefabSources": {
