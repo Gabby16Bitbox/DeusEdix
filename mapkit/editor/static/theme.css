@@ -180,6 +180,7 @@ button:disabled { opacity:.4; }
 .surface-panel .hint { margin:6px 0; }
 .surface-panel select { min-width:0; width:100%; }
 .surface-panel .row select { flex:1; width:0; }
+.surface-panel .row #sf-texture { flex:1; width:0; min-width:0; }
 .surface-label { display:block; margin:12px 0 4px; color:var(--heading); font-size:11px; }
 .surface-source { overflow-wrap:anywhere; }
 /* the recent textures of Face selection (surface-ui.js): a picture each, its key in the corner (square: over the

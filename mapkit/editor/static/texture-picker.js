@@ -217,11 +217,13 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
     }
     return null;
   }
-  function choose(name, keep) {
+  // full: the texture's package name (Package.Group.Name). A field marked data-tp-full (the Surface panel: a face takes a
+  // texture the map may not have, its package is loaded at Rebuild) gets that one; the others get the short name.
+  function choose(name, keep, full = '') {
     if (!target) { browsed = name; return keep ? close() : render(); }       // only looking: it is marked
     target = locate(target);
     if (!target) return close();
-    target.value = name;
+    target.value = target.dataset.tpFull && full ? full : name;
     target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));
     if (keep) close(); else render();
@@ -296,10 +298,10 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
     for (const d of el.querySelectorAll('[data-src]')) d.onclick = () => { source = d.dataset.src; renderSources(); render(); };
   }
   // missing: a favourite no package nor the map has now (its star unstars it)
-  function tile(name, url, size, current, missing, isPicked = false) {
+  function tile(name, url, size, current, missing, isPicked = false, full = '') {
     const star = favourites ? favourites.star(name, name) : '';
     if (missing) return `<div class="tp-tile fav-missing" title="${esc(favourites.goneTitle({ label: name }))}"><div class="tp-img">?</div><small>${esc(shortName(name))}</small><em>Missing</em>${star}</div>`;
-    return `<div class="tp-tile ${current ? 'on' : ''}${isPicked ? ' picked' : ''}" data-name="${esc(name)}" title="${esc(name)}${size ? ' · ' + size : ''}${findInMap ? ' · Right click: Find in map' : ''}">
+    return `<div class="tp-tile ${current ? 'on' : ''}${isPicked ? ' picked' : ''}" data-name="${esc(name)}" data-full="${esc(full)}" title="${esc(name)}${size ? ' · ' + size : ''}${findInMap ? ' · Right click: Find in map' : ''}">
       <div class="tp-img">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ''}</div><small>${esc(shortName(name))}</small>${size ? `<em>${esc(size)}</em>` : ''}${star}</div>`;
   }
   async function render() {
@@ -346,10 +348,10 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
       }
       for (const i of items) i.url = i.url || thumbs.get(i.name.toLowerCase()) || '';
     }
-    grid.innerHTML = (note ? `<div class="tp-note">${esc(note)}</div>` : '') + items.map((i) => tile(i.name, i.url, i.size, shortName(i.name).toLowerCase() === cur, i.missing, shortName(i.name).toLowerCase() === mark)).join('');
+    grid.innerHTML = (note ? `<div class="tp-note">${esc(note)}</div>` : '') + items.map((i) => tile(i.name, i.url, i.size, shortName(i.name).toLowerCase() === cur, i.missing, shortName(i.name).toLowerCase() === mark, i.pkg ? i.full : '')).join('');
     for (const t of grid.querySelectorAll('.tp-tile[data-name]')) {
-      t.onclick = () => choose(t.dataset.name, false);
-      t.ondblclick = (e) => { if (!e.target.closest('.fav-star')) choose(t.dataset.name, true); };   // a star's: two stars
+      t.onclick = () => choose(t.dataset.name, false, t.dataset.full);
+      t.ondblclick = (e) => { if (!e.target.closest('.fav-star')) choose(t.dataset.name, true, t.dataset.full); };   // a star's: two stars
       // right click: where the map uses it (the picker closes; the field keeps its texture)
       if (findInMap) t.oncontextmenu = (e) => { e.preventDefault(); menu(e.clientX, e.clientY, [{ label: 'Find in map', run: () => { close(); findInMap(t.dataset.name); } }]); };
     }

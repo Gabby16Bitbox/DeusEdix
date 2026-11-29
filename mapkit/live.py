@@ -316,8 +316,11 @@ def _set_console():
     STATE['console'] = 0
 
 
-# the player's key bindings (the user ini's [Engine.Input]) and one key's line in it
+# the player's key bindings (the user ini's [Engine.Input]) and one key's line in it. The original game reads its keys
+# from [Extension.InputExt] (its input class's own section, also in its User.ini): a key bound there, even to nothing
+# ("K="), wins over [Engine.Input] (a tester, 29 Nov 2026: a rule's key did nothing in the original game)
 _INPUT_SECTION = re.compile(r'(?ms)^\[Engine\.Input\][^\r\n]*\r?\n(.*?)(?=^\[|\Z)')
+_INPUT_EXT_SECTION = re.compile(r'(?ms)^\[Extension\.InputExt\][^\r\n]*\r?\n(.*?)(?=^\[|\Z)')
 KEY_COMMAND = 'mutate UCKey %s'
 
 
@@ -338,19 +341,29 @@ def project_keys():
     return sorted(keys)
 
 
-def with_keys(text, keys):
-    """The user ini's text with each key bound to "mutate UCKey <key>" (UCMutator.Mutate tells the rules), in its
-    [Engine.Input] (made when it has none); its other keys as they are."""
-    if not keys:
+def _bind_keys(text, keys, pattern, header, make=False):
+    """text with each key bound to KEY_COMMAND in the section pattern finds (header: its line), its other lines as
+    they are; made at the end when make and there is none, else text as it is."""
+    m = pattern.search(text)
+    if not m and not make:
         return text
-    m = _INPUT_SECTION.search(text)
     body = m.group(1) if m else ''
     lines = [l for l in body.splitlines() if l.strip() and l.split('=', 1)[0].strip().lower() not in {k.lower() for k in keys}]
     lines += ['%s=%s' % (k, KEY_COMMAND % k) for k in keys]
-    section = '[Engine.Input]\r\n' + '\r\n'.join(lines) + '\r\n'
+    section = header + '\r\n' + '\r\n'.join(lines) + '\r\n'
     if m:
         return text[:m.start()] + section + ('\r\n' if text[m.end():] else '') + text[m.end():]
     return text.rstrip() + '\r\n\r\n' + section
+
+
+def with_keys(text, keys):
+    """The user ini's text with each key bound to "mutate UCKey <key>" (UCMutator.Mutate tells the rules), in its
+    [Engine.Input] (made when it has none) and in its [Extension.InputExt] when it has one (the original game's keys);
+    their other keys as they are."""
+    if not keys:
+        return text
+    text = _bind_keys(text, keys, _INPUT_SECTION, '[Engine.Input]', make=True)
+    return _bind_keys(text, keys, _INPUT_EXT_SECTION, '[Extension.InputExt]')
 
 
 def _set_keys(keys):

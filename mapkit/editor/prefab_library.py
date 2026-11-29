@@ -254,7 +254,7 @@ def _capture(map_name, selection, folder, structures):
         if is_brush:
             brush_names.add(name)
         elif not _scenery(actor):
-            raise ValueError('%s (%s) is gameplay, a mover or unsupported scenery. Remove it from the selection; no selected objects were discarded.' % (name, cls))
+            raise ValueError('%s (%s) is gameplay, a mover or unsupported scenery. Remove it from the selection (inside a structure: Un-nest it or delete it, then Rebuild); no selected objects were discarded.' % (name, cls))
         if actor['props'].get('Event', 'None') not in ('None', '', '""'):
             raise ValueError('%s carries a gameplay Event. Remove its link before saving a reusable prefab.' % name)
         for line in raw.splitlines():

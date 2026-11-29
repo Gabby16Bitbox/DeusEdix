@@ -25,7 +25,7 @@ const FLAGS = [[0x400000, 'Unlit', 'Full brightness, no light or shadow on it (s
 export function createSurfaceTools({ THREE, getEdits, pushUndo, setDirty, deselect, status, log, escapeHtml, textures,
   canShowPanel = () => true, canEditFace = () => true, onChange = () => {},
   recent = { list: () => [], add: () => {} }, picture = () => '', keyOf = () => '', onlyAfterRebuild = () => 0, slip = () => {},
-  onMode = () => {} }) {
+  onMode = () => {}, attachPicker = () => {} }) {
   let faces = [], meshes = [], chosen = new Set(), overlays = [], mode = false;
   const target = f => ({ brush: f.brush, poly: f.poly });
   const selected = () => [...chosen].map(i => faces[i]).filter(Boolean);
@@ -192,7 +192,7 @@ export function createSurfaceTools({ THREE, getEdits, pushUndo, setDirty, desele
       <div class="hint surface-source" title="${escapeHtml(list.map(f => f.brush + ' · face ' + f.poly).join(', '))}">${escapeHtml(source)}</div>
       <div class="hint">Alt+click to select · Shift to add/remove</div>
       <label class="surface-label" for="sf-texture">Texture${texture ? '' : ' (mixed)'}</label>
-      <div class="row"><select id="sf-texture" aria-label="Surface texture"><option value="">Choose texture…</option>${options.map(t => `<option value="${escapeHtml(t)}" ${t === texture ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select><button id="sf-set-texture">Apply</button></div>
+      <div class="row"><input id="sf-texture" list="sf-texlist" data-tp-full="1" aria-label="Surface texture" placeholder="Choose texture…" value="${escapeHtml(texture)}" title="A texture of this map, or any texture of the game: the picture next to it opens the picker"><datalist id="sf-texlist">${options.map(t => `<option value="${escapeHtml(t)}">`).join('')}</datalist><button id="sf-set-texture">Apply</button></div>
       ${texture ? `<div class="row"><button id="sf-same" title="Every face of the map with this texture">Select same texture</button><button id="sf-replace" title="The texture chosen above on every face of the map that has ${escapeHtml(texture)}">Replace in whole map</button></div>` : ''}
       <label class="surface-label">Recent textures</label>${recentStrip()}
       <label class="surface-label" for="sf-align">Align</label><div class="row"><select id="sf-align"><option value="floor">Floor</option><option value="wall">Wall</option><option value="tile">One Tile</option><option value="tile-u">One Tile U (keep proportions)</option><option value="tile-v">One Tile V (keep proportions)</option><option value="cylinder">Around a cylinder (all sides)</option></select><button id="sf-set-align">Align</button></div>
@@ -210,12 +210,16 @@ export function createSurfaceTools({ THREE, getEdits, pushUndo, setDirty, desele
       <div class="row"><button id="sf-grow" title="Adds the faces that share an edge with these and lie in their plane (${escapeHtml(keyOf('facegrow'))} in Face selection)">Grow</button><button id="sf-grow-all" title="Adds every face that shares an edge with these (${escapeHtml(keyOf('facegrowall'))} in Face selection)">Grow (any angle)</button></div>
       <div class="row"><button id="sf-brush">Select whole brush</button><button id="sf-clear">Clear selection</button></div></div>`;
     const $ = id => document.getElementById(id);
-    $('sf-set-texture').onclick = () => { const t = $('sf-texture').value; if (t) queue('texture', [t]); };
+    // the texture field: typed (this map's names in its list) or picked with pictures, any texture of the game
+    attachPicker($('sf-texture'));
+    const chosenTexture = () => $('sf-texture').value.trim();
+    $('sf-set-texture').onclick = () => { const t = chosenTexture(); if (t) queue('texture', [t]); };
+    $('sf-texture').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('sf-set-texture').click(); } };
     // the same texture in the whole map: picked, or replaced (one operation, one undo)
     const sameIds = () => faces.map((f, i) => effective(f, 'texture') === texture ? i : -1).filter(i => i >= 0);
     if ($('sf-same')) $('sf-same').onclick = () => { const ids = sameIds(); selectIds(ids); status(`${ids.length} face${ids.length === 1 ? '' : 's'} with ${texture}.`); };
     if ($('sf-replace')) $('sf-replace').onclick = () => {
-      const t = $('sf-texture').value, ids = sameIds();
+      const t = chosenTexture(), ids = sameIds();
       if (!t || t === texture) { status('Choose the new texture in the list first, then Replace in whole map.', 'warn'); return; }
       if (queue('texture', [t], ids.map(i => target(faces[i])))) { selectIds(ids); status(`${texture} replaced by ${t} on ${ids.length} face${ids.length === 1 ? '' : 's'}: Rebuild to see it in the game.`, 'ok'); }
     };

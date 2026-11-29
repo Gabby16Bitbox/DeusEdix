@@ -280,6 +280,7 @@ class Supervisor:
             env.pop('DEUSEDIX_WORKSPACE_ID', None)
             if info.get('external'):
                 env['DEUSEDIX_WORKSPACE_ID'] = info['id']
+            env['PYTHONIOENCODING'] = 'utf-8'     # names in any language print (and pass to its builds) as UTF-8
             logfile = root / 'logs' / 'project-server.log'
             logfile.parent.mkdir(parents=True, exist_ok=True)
             stream = logfile.open('ab', buffering=0)

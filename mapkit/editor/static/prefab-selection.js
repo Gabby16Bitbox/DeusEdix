@@ -10,7 +10,9 @@ export function collectPrefabSelection(objects, structures) {
       const st = structures[d.name];
       if (!st || st.dissolved || !st.built || st.pendingCopy || st.pendingPiece || st.pendingPaste)
         throw new Error('Rebuild first: every structure in the selection must be built.');
-      if (!st.copyable || st.rotatable === false || st.gameplay)
+      // not "copyable": a piece of an original map (copied in its own map another way) is scenery like any other;
+      // the save itself refuses movers, gameplay objects and Events (prefab_library._capture)
+      if (st.rotatable === false || st.gameplay)
         throw new Error(`"${st.label || d.name}" contains doors, lifts or mission objects. Save only reusable scenery.`);
       kind = 'structures'; name = d.name;
     } else if (d.box) {

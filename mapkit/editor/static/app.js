@@ -75,6 +75,7 @@ import { createTextureTransfer } from './texture-transfer.js';
 import { createSurfaceTexturePreview } from './surface-texture-preview.js';
 import { createTextureSlip, sameFrame } from './texture-slip-ui.js';
 import { queueProblem, ROW_LIMIT } from './texture-slip.js';
+import { copyFacePaint, paintRowsOf, portableRows } from './face-paint-copy.js';
 import { createDrawTools, DRAW_LABELS, DRAW_DEFAULTS } from './draw-tools.js';
 import { createSkyTool } from './sky-tool.js';
 import { createSkyPreview } from './sky-preview.js';
@@ -3855,7 +3856,8 @@ const surfaceTools = createSurfaceTools({ THREE, getEdits: () => edits, pushUndo
   onlyAfterRebuild: (ids) => { const later = new Set(surfacePreview.later); return ids.filter((id) => later.has(id)).length; },
   onChange: () => { refreshSurfaceTexturePreview(); wake(); },
   recent: { list: recentTextures, add: keepRecentTexture }, picture: (ref) => textureInfoFor(ref)?.url || '', keyOf: (id) => menuKey(id) || '',
-  slip: () => window.__menubar?.press('faceslip') });        // the panel's Slip: what Edit > Slip the texture runs
+  slip: () => window.__menubar?.press('faceslip'),           // the panel's Slip: what Edit > Slip the texture runs
+  attachPicker: (input) => texturePicker.attach(input) });   // its Texture field: the picker with pictures, every texture
 function textureInfoFor(ref) {
   if (texturePreviewInfo.has(ref)) return texturePreviewInfo.get(ref);
   const ownName = edits.textures?.[ref] ? ref : shortTex(ref), own = edits.textures?.[ownName];
@@ -5961,7 +5963,10 @@ function commit(p) {
     b.rot = rotations.rot(p.quaternion);
     const sx = Math.abs(p.scale.x), sy = Math.abs(p.scale.z), sz = Math.abs(p.scale.y);
     const snapv = (v) => gridSnap() ? Math.max(8, Math.round(v / 8) * 8) : Math.max(4, r1(v));
-    const w = snapv(sx), dpt = snapv(sy), h = snapv(sz);
+    // only a size that changed goes onto the grid: a block moved (Alt+drag, a copy, a nest, Drop) keeps its own, a wall
+    // 10 thick stays 10 (it became 8 and the copy no longer lined up; a tester, 29 Nov 2026)
+    const was = [0, 1, 2].map((k) => b.hi[k] - b.lo[k]), sized = (v, k) => (Math.abs(v - was[k]) < 1e-3 ? was[k] : snapv(v));
+    const w = sized(sx, 0), dpt = sized(sy, 1), h = sized(sz, 2);
     b.lo = [r1(c[0] - w / 2), r1(c[1] - dpt / 2), r1(c[2] - h / 2)];
     b.hi = [r1(c[0] + w / 2), r1(c[1] + dpt / 2), r1(c[2] + h / 2)];
     p.scale.set(w, h, dpt);
@@ -6835,15 +6840,18 @@ function nextName(prefix) {
 function dupOne(p, offset = 48) {           // no undo or selection: shared by Duplicate and Alt-drag
   const d = p.userData;
   if (d.kind === 'drawn') {
-    const b = JSON.parse(JSON.stringify(d.drawn));
+    const b = JSON.parse(JSON.stringify(d.drawn)), from = b.name;
     let i = 1; while ((edits.drawn || []).some(x => x.name === b.name + '_copy' + i)) i++;
     b.name += '_copy' + i; b.pts = b.pts.map(([x, y]) => [x + offset, y]);
-    (edits.drawn ||= []).push(b); const obj = drawTools.proxy(b); proxies.add(obj); return obj;
+    (edits.drawn ||= []).push(b);
+    copyFacePaint(edits, from, b.name, ROW_LIMIT - (edits.surfaces?.length || 0));      // its painted faces too
+    const obj = drawTools.proxy(b); proxies.add(obj); return obj;
   }
   if (d.kind === 'box') {
-    const b = JSON.parse(JSON.stringify(d.box));
+    const b = JSON.parse(JSON.stringify(d.box)), from = b.name;
     b.name = nextName('UCEditBox'); b.lo[0] += offset; b.hi[0] += offset;
     edits.boxes.push(b);
+    copyFacePaint(edits, from, b.name, ROW_LIMIT - (edits.surfaces?.length || 0));      // its painted faces too
     return makeBoxProxy(b);
   }
   const a = d.actor;
@@ -7231,11 +7239,13 @@ function clipboardItem(p) {
   }
   if (d.kind === 'box') {
     const size = [p.scale.x, p.scale.z, p.scale.y];
-    return clipClone({ kind: 'box', loc, box: { ...d.box, rot, lo: loc.map((v, i) => v - size[i] / 2), hi: loc.map((v, i) => v + size[i] / 2) } });
+    return clipClone({ kind: 'box', loc, box: { ...d.box, rot, lo: loc.map((v, i) => v - size[i] / 2), hi: loc.map((v, i) => v + size[i] / 2) },
+      paint: paintRowsOf(edits.surfaces, d.box.name) });          // its painted faces: the pasted copy takes them
   }
   if (d.kind === 'drawn') {
     const b = d.drawn, origin = d.origin || loc;
-    return clipClone({ kind: 'drawn', loc, drawn: { ...b, rot, z: loc[2], pts: b.pts.map(([x, y]) => [x + loc[0] - origin[0], y + loc[1] - origin[1]]) } });
+    return clipClone({ kind: 'drawn', loc, drawn: { ...b, rot, z: loc[2], pts: b.pts.map(([x, y]) => [x + loc[0] - origin[0], y + loc[1] - origin[1]]) },
+      paint: paintRowsOf(edits.surfaces, b.name) });
   }
   if (d.kind === 'mover') throw new Error('This map-native door or elevator needs a brush-backed prefab. Use Objects → Movers; no selected items were copied.');
   if (!d.actor) throw new Error('This selection cannot be copied. Select its object or structure.');
@@ -7316,6 +7326,13 @@ function clipboardPasteDelta(clip, count) {
   if (reach.length() > 320) target.copy(camera.position).addScaledVector(reach.normalize(), 320);
   return UE(target).map((v, i) => v - clip.anchor[i]);
 }
+// a pasted block's or drawing's painted faces (the clipboard's rows of its original, face-paint-copy.js); in another
+// map only those whose textures that map can load. Returns how many rows it could not take.
+function pastePaint(rows, from, to, sameMap) {
+  if (!rows?.length) return 0;
+  const { kept, dropped } = sameMap ? { kept: rows, dropped: 0 } : portableRows(rows);
+  return dropped + (kept.length && !copyFacePaint(edits, from, to, ROW_LIMIT - (edits.surfaces?.length || 0), kept) ? kept.length : 0);
+}
 async function pasteClipboard() {
   if (copyInFlight && !await copyInFlight) return;
   if (!script || gameView?.active) return;
@@ -7340,6 +7357,7 @@ async function pasteClipboard() {
   const delta = clipboardPasteDelta(clip, count);
   const news = [];
   pushUndo(namedStep('Paste', clip.items.map((it) => it.label || it.entry?.label || it.cls || it.drawn?.kind || 'block')));
+  let paintDropped = 0;                     // painted faces a copy in another map could not take (its map's textures)
   for (const original of clip.items) {
     const it = clipClone(original), at = add3(it.loc, delta);
     if (it.kind === 'prefab-entry') {
@@ -7359,13 +7377,15 @@ async function pasteClipboard() {
         edits.prefabs.push(e); news.push('s:paste~' + e.pid);
       }
     } else if (it.kind === 'box') {
-      const b = it.box; b.name = nextName('UCEditBox'); b.lo = add3(b.lo, delta); b.hi = add3(b.hi, delta);
+      const b = it.box, from = b.name; b.name = nextName('UCEditBox'); b.lo = add3(b.lo, delta); b.hi = add3(b.hi, delta);
       edits.boxes.push(b); news.push('b:' + b.name);
+      paintDropped += pastePaint(it.paint, from, b.name, sameMap);
     } else if (it.kind === 'drawn') {
-      const b = it.drawn; let i = 1;
+      const b = it.drawn, from = b.name; let i = 1;
       while ((edits.drawn || []).some(x => x.name === b.name + '_copy' + i)) i++;
       b.name += '_copy' + i; b.pts = b.pts.map(p => [p[0] + delta[0], p[1] + delta[1]]); b.z += delta[2];
       (edits.drawn ||= []).push(b); news.push('d:' + b.name);
+      paintDropped += pastePaint(it.paint, from, b.name, sameMap);
     } else if (it.kind === 'actor') {
       const e = { name: nextName('UCEdit'), cls: it.cls, loc: at, rot: it.rot, scale: it.scale,
         radius: it.radius, height: it.height, props: it.props, kind: it.actorKind };
@@ -7378,7 +7398,8 @@ async function pasteClipboard() {
   intoDefaultFolder(news);                 // into the folder new objects go in, if one is set
   clipboardPastes = { identity, count };
   setDirty(); rebuildProxies(); selectKeys(news);
-  status(`Pasted ${news.length} ${news.length === 1 ? 'item' : 'items'} nearby. Rotation and relative spacing kept.`, 'ok');
+  status(`Pasted ${news.length} ${news.length === 1 ? 'item' : 'items'} nearby. Rotation and relative spacing kept.`
+    + (paintDropped ? ` ${paintDropped} face change${paintDropped === 1 ? '' : 's'} not taken: a texture of the other map's own.` : ''), paintDropped ? 'warn' : 'ok');
   warnHiddenKinds(news.map(objOf), 'Pasted');
 }
 // Copies of prefabs of the library about to be placed again (a paste) whose version is no longer on disk: a deleted

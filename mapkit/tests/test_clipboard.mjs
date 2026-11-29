@@ -11,10 +11,12 @@ const {createTextureScale,stretchOnResize}=await import(pathToFileURL(path.join(
 const {defaultFolder,putInFolder}=await import(pathToFileURL(path.join(support,'editor/static/hierarchy-folders.js')));
 const {createHistory,recordStep,travelStep,namedStep}=await import(pathToFileURL(path.join(support,'editor/static/history-names.js')));
 const {freePid,isLibraryVersion,overridesOf,overridesData,putOverrides,replacedOn}=await import(pathToFileURL(path.join(support,'editor/static/prefab-links.js')));
+const facePaint=await import(pathToFileURL(path.join(support,'editor/static/face-paint-copy.js')));      // a copy's painted faces (29 Nov 2026)
 const rotations=createRotations(THREE),T=a=>new THREE.Vector3(a[0],a[2],a[1]),UE=v=>[v.x,v.z,v.y];
 const source=fs.readFileSync(path.join(kit,'editor/static/app.js'),'utf8');
 const fn=name=>{const i=source.indexOf(`function ${name}(`);assert.ok(i>=0,name);const first=source.slice(i,source.indexOf('\n',i));return first.trimEnd().endsWith('}')?first:source.slice(i,source.indexOf('\n}',i)+2);};
 const clone=v=>JSON.parse(JSON.stringify(v));
+const proxiesAdd=(c,p)=>c.proxies.add(p);
 function setup(){
  const stored=new Map(),history=[],messages=[],requests=[],scene=new THREE.Scene(),world=new THREE.Group(),proxies=new THREE.Group();scene.add(world,proxies);
  const c=vm.createContext({THREE,rotations,textureScale:createTextureScale(THREE),stretchOnResize,T,UE,ONE:[1,1,1],NO_POSE:{offset:[0,0,0],yaw:0},
@@ -37,6 +39,8 @@ function setup(){
  vm.runInContext('async '+fn('pasteClipboard'),c);
  vm.runInContext('async '+fn('withMapProps'),c);           // copySelected's map properties (0.1.48)
  vm.runInContext(fn('nextPid'),c);
+ Object.assign(c,{paintRowsOf:facePaint.paintRowsOf,portableRows:facePaint.portableRows,copyFacePaint:facePaint.copyFacePaint,ROW_LIMIT:100000});
+ vm.runInContext(fn('pastePaint'),c);
  // what a selected structure carries, which Copy does not copy again on its own (a pasted copy's replacing objects too)
  for(const name of ['replacingOf','carries','carriedBy'])vm.runInContext(fn(name),c);
  // nextPid's and pasteClipboard's helpers: pids never given again, a copy's overrides taken along (prefab-links.js), a
@@ -189,6 +193,14 @@ test('mixed selection keeps all members, spacing and complete rotations with one
  assert.deepEqual(clone(c.edits.added.at(-1).loc),[148,200,30]);assert.equal(c.edits.added.at(-1).kind,'pawn');
  const b=c.edits.boxes[0];assert.deepEqual(clone(b.lo),[44,-8,-12]);assert.deepEqual(clone(b.hi),[54,12,18]);sameTurn(b.rot,[5000,6000,7000]);
  const d=c.edits.drawn[0];assert.deepEqual(clone(d.pts),[[48,0],[68,0],[68,40]]);sameTurn(d.rot,[600,1200,3200]);assert.equal(d.z,30);
+});
+test('a pasted block takes its painted faces, on its own brushes (29 Nov 2026)',async()=>{
+ const {c}=setup();c.edits.surfaces=[{op:'texture',args:['CoreTexWood.Wood.ClenBrwnWood_A'],targets:[{brush:'UCBlk_Block',poly:3},{brush:'UCBlk_Other',poly:0}]}];
+ const box=new THREE.Mesh();box.position.copy(T([1,2,3]));box.scale.set(256,128,10);box.userData={kind:'box',box:{name:'Block',tex:'Wall',lo:[-127,-3,-61],hi:[129,7,67]}};
+ proxiesAdd(c,box);c.selected=box;c.camera.position.copy(T([250,0,50]));
+ await c.copySelected();await c.pasteClipboard();const b=c.edits.boxes.at(-1);
+ assert.deepEqual(clone(c.edits.surfaces.at(-1)),{op:'texture',args:['CoreTexWood.Wood.ClenBrwnWood_A'],targets:[{brush:'UCBlk_'+b.name,poly:3}]});
+ assert.equal(c.edits.surfaces.length,2);assert.equal(+(b.hi[1]-b.lo[1]).toFixed(3),10);
 });
 test('map actor overlays and live rotation win over stale export; built scale is not applied twice',async()=>{
  const {c,actor}=setup(),p=actor({source:'map',scale:1.25});c.edits.props.Original={Skin:'Changed'};c.edits.anims.Original={sequence:'Dance'};
