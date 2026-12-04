@@ -37,7 +37,7 @@ import { createSurfaceTools } from './surface-ui.js';
 import { readRecent, withRecent, slotOfDigit } from './recent-textures.js';
 import { createStartScreen } from './start-screen.js';
 import { createSoundBrowser, soundFile, soundBytes } from './sound-browser.js';
-import { createViewportIcon, disposeViewportIcons, objectPreviewIcon, setViewportIconSize } from './viewport-icons.js';
+import { createViewportIcon, disposeViewportIcons, objectPreviewIcon, onTopIcon, setViewportIconSize } from './viewport-icons.js';
 import { createActorOverlayTracker } from './actor-overlays.js';
 import { isCylinder, updateCollisionVolume, collisionSize } from './collision-volume.js';
 import { createProjectHub, projectStorageKey, readProjectMapPrefs, unsavedProjectTools, isCustomProject, isTrainingProject, projectGame } from './projects.js';
@@ -3123,7 +3123,7 @@ canvas.addEventListener('pointerup', (e) => {
   rightDown = null;
   if (!quick || placing || lkPicking) return;
   const r = mouseRay(e);
-  const hitsP = visibleHits(r.intersectObjects(proxies.children, true)), hitsW = visibleHits(r.intersectObjects(world.children, true));
+  const hitsP = iconsOnTop(visibleHits(r.intersectObjects(proxies.children, true))), hitsW = visibleHits(r.intersectObjects(world.children, true));
   const under = () => openUnderMenu(e, hitsP, hitsW);
   if (e.ctrlKey) return under();
   const hp = hitsP[0], hw = hitsW[0];
@@ -4023,6 +4023,12 @@ function mouseRay(e) {
 function visibleHits(hits, pickable = false) {
   return hits.filter((h) => { let o = h.object; while (o) { if (!o.visible || (pickable && keyOf(o) && objectLocked(o))) return false; o = o.parent; } return true; });
 }
+// a click's hits on the objects, an icon drawn over the walls (a cutscene camera's: viewport-icons.js ON_TOP) first and
+// as near as the eye: it is picked, and Connect reaches it, behind a wall too, where it is seen
+function iconsOnTop(hits) {
+  if (!hits.some((h) => onTopIcon(h.object))) return hits;
+  return hits.map((h) => (onTopIcon(h.object) ? { ...h, distance: 0 } : h)).sort((a, b) => a.distance - b.distance);
+}
 // what snapping lands on: what is shown and not locked
 const pickableHits = (hits) => visibleHits(hits, true);
 // Hits on what is in the map, shown in the 3D view or not (Isolate, the Show menu, an eye), as Check map measures it;
@@ -4448,7 +4454,7 @@ function pick(e) {
   if (routeTest) return routeClick(e);       // Test a route: the clicks are its places
   if (aimPicking || aimGesture(e)) return void aimClick(e);     // Aim at a point: the click is the point
   const r = mouseRay(e);
-  const hitsP = visibleHits(r.intersectObjects(proxies.children, true), !lkPicking), hitsW = visibleHits(r.intersectObjects(world.children, true), !lkPicking);
+  const hitsP = iconsOnTop(visibleHits(r.intersectObjects(proxies.children, true), !lkPicking)), hitsW = visibleHits(r.intersectObjects(world.children, true), !lkPicking);
   const hp = hitsP[0], hw = hitsW[0];
   if (!lkPicking && e.altKey && e.ctrlKey && !e.shiftKey) return void lightsHereAt(e, hw, r.ray.direction.clone()).catch((err) => log(err.message, 'bad'));
   if (!lkPicking && (e.altKey || surfaceTools.mode)) return surfaceTools.pick(hw, e.shiftKey);
@@ -12341,7 +12347,7 @@ async function dropSound(name, at) {
 // the object under a point of the 3D view (at: clientX, clientY), not behind a wall; null when there is none
 function proxyUnder(at) {
   const r = mouseRay(at);
-  const hp = visibleHits(r.intersectObjects(proxies.children, true))[0], hw = visibleHits(r.intersectObjects(worldMeshes, false))[0];
+  const hp = iconsOnTop(visibleHits(r.intersectObjects(proxies.children, true)))[0], hw = visibleHits(r.intersectObjects(worldMeshes, false))[0];
   let o = null;
   if (hp && (!hw || hp.distance <= hw.distance + 4)) { o = hp.object; while (o.parent !== proxies) o = o.parent; }
   return o;

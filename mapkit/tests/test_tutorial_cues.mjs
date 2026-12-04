@@ -65,7 +65,32 @@ test('connection follows picking, Escape, target and action', () => {
   f.env.__editor.pickingInteraction=true; assert.equal(f.run().world.actor,'Door');
   f.env.__editor.pickingInteraction=false; assert.deepEqual(f.run().selectors,['#lkconnect']);
   f.env.__editor.edits.links=[{id:'r1',src:'Button',when:'used',do:[{target:'Door',verb:'close'}]}];
+  // Connect writes the rule without opening it: the tutorial says where its form is (the List tab), then the choice
+  assert.deepEqual(f.run().selectors,['[data-lkopen="list"]']);
+  f.put('.lk-sum[data-lkopenrule="r1"]');
+  assert.deepEqual(f.run().selectors,['.lk-sum[data-lkopenrule="r1"]']);
+  assert.match(f.run().hint,/List tab of the Logic window/);
+  f.put('.lw-tab[data-view="list"]');
+  assert.deepEqual(f.run().selectors,['.lw-tab[data-view="list"]']);
+  f.put('.lk-rule[data-lk="r1"]');
   assert.match(f.run().selectors[0],/data-lkv/);
+});
+test('a rule already right needs no window: the exercise is done where it is', () => {
+  const f=fixture('link:Button:open:Door','Button');
+  f.env.__editor.edits.links=[{id:'r1',src:'Button',when:'used',do:[{target:'Door',verb:'open'}]}];
+  assert.deepEqual(f.run().selectors,['#lkconnect']);
+});
+test('a dialogue shown as its Graph: the exercise asks for the List first', () => {
+  for (const check of ['dialogue:Scientist', 'choice:Scientist', 'consequence:Scientist:Vault']) {
+    const f = fixture(check, 'Scientist');
+    f.env.__story = { data:() => ({ dialogues:[{ owner:'Scientist', steps:[] }] }) };
+    f.put('#story.open:not(.peek)'); f.put('#st-dlist [data-d="0"].on'); f.put('#st-graph');
+    const c = f.run();
+    assert.deepEqual(c.selectors, ['.st-seg [data-view="list"]'], check);
+    assert.match(c.hint, /Press List, beside Graph/);
+    f.nodes.delete('#st-graph'); f.put('#st-steps');
+    assert.notDeepEqual(f.run().selectors, ['.st-seg [data-view="list"]'], check);
+  }
 });
 test('texture: edit, paint, scope, apply, cancel returns to opener', () => {
   const f=fixture('texture:Crate','Crate'); assert.deepEqual(f.run().selectors,['[data-texedit]']);

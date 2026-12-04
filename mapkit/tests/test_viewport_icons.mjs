@@ -8,7 +8,7 @@ const source = (await readFile(new URL('../editor/static/viewport-icons.js', imp
 const { classKind } = await import(kindsURL);
 
 test('the viewport icons: kinds, pictures, colours, sizes', async () => {
-const { viewportIconKind, viewportIconSpec, createViewportIcon, disposeViewportIcons, setViewportIconSize, objectPreviewIcon } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { viewportIconKind, viewportIconSpec, createViewportIcon, disposeViewportIcons, setViewportIconSize, objectPreviewIcon, onTopIcon } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 for (const [cls, kind, expected] of [
   ['Light', 'light', 'light'], ['Engine.Spotlight', 'light', 'light'],
@@ -88,6 +88,10 @@ const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), ca
 assert.equal(ray.intersectObject(group, true).length, 1, 'billboard remains pickable after actor rotation and camera orbit');
 let disposed = 0;
 light.material.addEventListener('dispose', () => disposed++);
+const cam = createViewportIcon({ cls: 'UCCutscene', kind: 'logic' }, 0xffffff);
+assert.equal(cam.material.depthTest, false, 'a cutscene camera is drawn over the walls (always there to Connect to)');
+assert.ok(cam.renderOrder > light.renderOrder);
+assert.equal(onTopIcon(cam), true); assert.equal(onTopIcon(light), false);
 disposeViewportIcons(group);
 assert.equal(disposed, 1);
 assert.equal(createViewportIcon({ kind: 'light' }, 0).material.map, second.material.map, 'rebuild retains shared glyph');

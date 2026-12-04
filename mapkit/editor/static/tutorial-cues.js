@@ -10,6 +10,20 @@ export function lessonCues(step, env = window, doc = document) {
   // the Logic window docked in the bottom panel while another tab of it is in front
   const docked = () => !first('.lw-tabs') && all('#ws-panel-logic[hidden] .lw-tabs').length > 0;
   const logicTab = () => cue('#ws-tab-logic', 'Open the Logic tab below.');
+  // a dialogue shown as its Graph: the exercises are written for its List (+ Line, + JC's answers, + more...), the
+  // Story's last view is remembered and the Graph is its first one (Gabby, 3 Dec 2026: "it does not say List or Graph")
+  const storyList = () => (first('#st-graph') && !first('#st-steps')
+    ? cue('.st-seg [data-view="list"]', 'Press List, beside Graph: this exercise uses the dialogue as a list of steps.') : null);
+  // a rule to change, shown nowhere: its form is in the Logic window's List tab (Connect writes it without opening it)
+  const ruleForm = (rule) => {
+    if (first(`.lk-rule[data-lk="${rule.id}"]`)) return null;
+    if (docked()) return logicTab();
+    if (first('.lw-tab[data-view="list"]') && !first('.lw-tab[data-view="list"].on'))
+      return cue('.lw-tab[data-view="list"]', 'Open the List tab of the Logic window: it shows the rule as steps.');
+    const sum = `.lk-sum[data-lkopenrule="${rule.id}"]`;
+    return first(sum) ? cue(sum, 'Click the new rule under Logic in the Inspector: it opens in the List tab of the Logic window.')
+      : cue('[data-lkopen="list"]', 'Press Edit logic… under Logic in the Inspector: the List tab shows the rule as steps.');
+  };
   // the patch of floor the room's camera looks at, for steps that ask for a click there
   // (the whole room cannot be drawn: Show me puts the camera inside it)
   const at = step.trainingRoom?.camera?.at;
@@ -51,6 +65,8 @@ export function lessonCues(step, env = window, doc = document) {
     const index = dialogues.findIndex(d => d.owner === name);
     if (index < 0) return first('#st-owner') ? choice('#st-owner', [name], 'Choose the tutorial scientist as Speaker.') : cue('#st-newd', 'Create a new dialogue.');
     if (!first(`#st-dlist [data-d="${index}"].on`)) return cue(`#st-dlist [data-d="${index}"]`, 'Open this character’s dialogue.');
+    const list = storyList();
+    if (list) return list;
     const fields = all('#st-steps .card.line textarea[data-k="text"]');
     const empty = fields.findIndex(e => !e.value.trim());
     if (empty >= 0) return cue(`#st-steps [data-s="${fields[empty].closest('[data-s]').dataset.s}"] textarea[data-k="text"]`, 'Write the highlighted line.');
@@ -74,8 +90,11 @@ export function lessonCues(step, env = window, doc = document) {
     const rule = ed?.edits?.links?.find(l => l.src === src && l.do?.some(a => targets.includes(a.target)));
     if (rule) {
       const prefix = `.lk-rule[data-lk="${rule.id}"]`;
-      if (whens && !whens.includes(rule.when)) return choice(`${prefix} [data-lkw]`, whens, `Choose ${WHEN_TEXT[whens[0]] || whens[0]}.`);
       const action = rule.do.findIndex(a => targets.includes(a.target));
+      const wrong = (whens && !whens.includes(rule.when)) || !verbs.includes(rule.do[action].verb);
+      const open = wrong && ruleForm(rule);
+      if (open) return open;
+      if (whens && !whens.includes(rule.when)) return choice(`${prefix} [data-lkw]`, whens, `Choose ${WHEN_TEXT[whens[0]] || whens[0]}.`);
       if (!verbs.includes(rule.do[action].verb)) return choice(`${prefix} [data-lkv="${action}"]`, verbs, `Choose ${verbs.map(v => VERB_TEXT[v] || v).join(' or ')}.`);
     }
     return cue('#lkconnect', targetHint || 'Press Connect and click the indicated target.');
@@ -95,6 +114,8 @@ export function lessonCues(step, env = window, doc = document) {
     const index = dialogues.findIndex(d => d.owner === owner);
     if (index < 0) return { cue: first('#st-owner') ? choice('#st-owner', [owner], `Choose ${who} as Speaker.`) : cue('#st-newd', 'Create a new dialogue.') };
     if (!first(`#st-dlist [data-d="${index}"].on`)) return { cue: cue(`#st-dlist [data-d="${index}"]`, 'Open his dialogue.') };
+    const list = storyList();
+    if (list) return { cue: list };
     return { d: dialogues[index] };
   };
   const card = (i, inner) => `#st-steps [data-s="${i}"] ${inner}`;
@@ -182,6 +203,8 @@ export function lessonCues(step, env = window, doc = document) {
     const rule = ed?.edits?.links?.find(l => l.src === name && l.do?.some(a => a.target === destination));
     if (rule) {
       const prefix = `.lk-rule[data-lk="${rule.id}"]`;
+      const open = ruleForm(rule);
+      if (open) return open;
       if (rule.when !== 'used') return choice(`${prefix} [data-lkw]`, ['used'], 'Choose When used.');
       const action = rule.do.findIndex(a => a.target === destination);
       return choice(`${prefix} [data-lkv="${action}"]`, kind === 'link' ? ['open'] : ['cutplay'], kind === 'link' ? 'Choose Opens.' : 'Choose Play the cutscene.');

@@ -54,6 +54,8 @@ body #tut .tut-footer { flex:none; min-width:0; }
 body #tut .tut-room { padding:8px 12px 0; color:var(--acc); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
 body #tut .tut-title { padding:2px 12px 0; color:var(--heading); font-size:13px; font-weight:600; line-height:18px; }
 body #tut .tut-text { padding:6px 12px 4px; line-height:1.4; margin:0; }
+body #tut .tut-where { margin:2px 12px 4px; padding:5px 8px; border-left:2px solid var(--acc); background:var(--field); color:var(--text, inherit); font-size:11px; line-height:1.4; }
+body #tut .tut-where b { color:var(--acc); font-weight:600; }
 body #tut .tut-state { margin:6px 12px 0; padding:6px 8px; border-radius:var(--radius-row); background:var(--field); color:var(--dim); font-size:11px; }
 body #tut .tut-state.ok { color:var(--ok); border:1px solid var(--ok); background:transparent; }
 body #tut .tut-body > .hint { color:var(--dim); font-size:11px; line-height:1.4; }
@@ -407,6 +409,8 @@ function show(i) {
     ? `<button data-t="advanced" title="Optional: dialogues with choices and consequences, timers and keypads, an ambush, your own scripts and the Console">${last ? 'Advanced wing' : 'Advanced ›'}</button>` : '';
   say(head(`${T.game || 'DeusEdix'} ${s.advanced ? 'advanced wing' : 'training'} · step ${wing.indexOf(i) + 1} of ${wing.length}`)
     + `<div class="tut-room">${esc(room)}</div><div class="tut-title">${esc(s.title)}</div><p class="tut-text">${esc(s.text)}</p>`
+    // where the step is done (which window, which tab): written, not spoken, so Dr. Hale's recorded lines stay as they are
+    + (s.where ? `<p class="tut-where"><b>Where:</b> ${esc(s.where)}</p>` : '')
     + '<p class="tut-hint" aria-live="polite" hidden></p>'
     + `<div class="tut-state">${s.check === 'end' ? 'Done. Training complete.' : 'Watching from the booth...'}</div><div class="hint" style="margin:6px 14px">Temporary training. Close map discards your changes; hiding this guide keeps the session.</div>`
     + `<div class="tut-btns"><button data-t="back" ${i ? '' : 'disabled'}>Back</button><button data-t="show">Show me</button><span class="grow"></span>`

@@ -106,6 +106,7 @@
    "title": "A rule without code",
    "text": "Room 2. This door does not open by hand: engineering's idea of safety. Select the button on the wall, press Connect at the top of the Inspector and click the door. DeusEdix writes the rule such a pair usually needs: when the player uses the button, open the door. No Tags, no Events, no code. My colleagues in the booth spent years on that door. Try to look impressed.",
    "check": "link:TutorialButton:open:TutorialDoor",
+   "where": "The Inspector, Connect at the top. Connect writes the rule at once: it shows under Logic in the Inspector. To change it, click it there: it opens in the List tab of the Logic window (the rule as steps).",
    "show": "select:TutorialButton",
    "keepClear": [
     "TutorialButton",
@@ -122,6 +123,7 @@
    "title": "Try it without the game",
    "text": "Every rule of the map lives in the Logic window. Under Logic in the Inspector press Graph: the button, a wire, the door. List edits a rule as steps, Read says it in sentences. Now open its Try it tab and press the player uses the button: What happened says the door opens. Nobody started the game. Engineering calls that cheating. I call it Tuesday.",
    "check": "tried:TutorialButton",
+   "where": "The Logic window (Graph under Logic in the Inspector). Its tabs: List (edit the steps), Graph, Read, Try it. This step uses Try it.",
    "show": "select:TutorialButton",
    "highlight": [
     "[data-lkopen=\"graph\"]",
@@ -146,6 +148,7 @@
    "title": "A dialogue",
    "text": "Room 4. The scientist has nothing to say yet, a first for this facility. Select her and press Dialogue at the top of the Inspector (or Map > Story...). A new dialogue opens for her: write her line, add a line for JC, then Save. When JC talks to her in the game, they say your lines. Keep it polite. She reads the transcripts.",
    "check": "dialogue:TutorialScientist",
+   "where": "The Story window, List view: press List beside Graph, under the dialogue's settings. + Line, + JC's answers and + more... are at the bottom of the List. Graph shows the same dialogue as boxes.",
    "show": "select:TutorialScientist",
    "highlight": [
     "#bstory",
@@ -188,6 +191,7 @@
    "title": "Arrange the premiere",
    "text": "Select the wall button marked SCREENING, press Connect and click your cutscene camera: the rule plays the cutscene when the button is used. Rebuild will put both the camera and its rule in the map. In the field test, use that button to watch your film; JC gets control back afterwards. Attendance is mandatory. Applause remains voluntary, pending review.",
    "check": "cutlink:TutorialFilmButton:6",
+   "where": "The Inspector of the SCREENING button, Connect at the top. Connect writes the rule at once: it shows under Logic in the Inspector. To change it, click it there: it opens in the List tab of the Logic window (the rule as steps).",
    "show": "select:TutorialFilmButton",
    "highlight": [
     "#lkconnect"
@@ -229,6 +233,7 @@
    "title": "Choices",
    "text": "Welcome to the advanced wing, agent: optional, unpaid, and far more interesting. Room 8, interrogation. Mr. Duarte from the archive knows how to open the vault behind him and has decided to be difficult. Select him and press Dialogue at the top of the Inspector. Give him an opening line, then press + JC's answers and write two answers, one polite and one less so. Each answer jumps to its own label: under each label write what Duarte says back, and close each branch with End of dialogue (in + more...). Save.",
    "check": "choice:TutorialInformant",
+   "where": "The Story window, List view: press List beside Graph, under the dialogue's settings. + Line, + JC's answers and + more... are at the bottom of the List. Graph shows the same dialogue as boxes.",
    "show": "select:TutorialInformant",
    "highlight": [
     "#bstory",
@@ -244,6 +249,7 @@
    "title": "Consequences",
    "text": "Words should change things. In the branch where JC is persuasive, add from + more... a Change state step (call the state DuarteHelped, or anything you like) and a Trigger an event (Tag) step with the Tag TutorialVault. Save. In the game that answer marks the state and opens the vault door to the next room. The other answer can leave Duarte smug. He is good at smug.",
    "check": "consequence:TutorialInformant:TutorialVault",
+   "where": "The Story window, List view: press List beside Graph, under the dialogue's settings. + Line, + JC's answers and + more... are at the bottom of the List. Graph shows the same dialogue as boxes.",
    "show": "select:TutorialInformant",
    "highlight": [
     "#bstory",
@@ -258,6 +264,7 @@
    "title": "Memory",
    "text": "People remember. At the top of Duarte's dialogue add, from + more..., Check a condition on your state, jumping to a new Label (jump target). Under that label write one short line: he already helped you and would rather not discuss it, then End of dialogue. The second time JC talks to him, the game jumps straight there. Save.",
    "check": "remember:TutorialInformant",
+   "where": "The Story window, List view: press List beside Graph, under the dialogue's settings. + Line, + JC's answers and + more... are at the bottom of the List. Graph shows the same dialogue as boxes.",
    "show": "select:TutorialInformant",
    "highlight": [
     "#bstory",
@@ -272,6 +279,7 @@
    "title": "Countdown",
    "text": "Room 9, the demolition range, through the vault you just opened. The panel on the wall arms the charge, and TutorialFuse is a timer of ten seconds: an invisible object, find it in the Hierarchy if you lose it. Select the panel, press Connect and click the timer: the rule starts the timer when the panel is used. If the Logic window says otherwise, choose Start the timer there.",
    "check": "link:TutorialArmPanel:timerstart:TutorialFuse",
+   "where": "The Inspector of the panel, Connect at the top. Connect writes the rule at once: it shows under Logic in the Inspector. To change it, click it there: it opens in the List tab of the Logic window (the rule as steps).",
    "show": "select:TutorialArmPanel",
    "highlight": [
     "#lkconnect"
@@ -284,6 +292,7 @@
    "title": "When it runs out",
    "text": "A timer starts nothing by itself: its end is the When of the next rule. Select TutorialFuse and, under Logic in the Inspector, choose + When it... and it runs out. In the Logic window give the rule a step on the crate TutorialBomb: An explosion there, or an effect if you prefer fireworks to craters (sparks, smoke, fire).",
    "check": "linkwhen:TutorialFuse:finished:explode,effect,blow:TutorialBomb",
+   "where": "The Inspector of TutorialFuse, + When it... under Logic. The new rule opens in the List tab of the Logic window: add its step with + Add a step... there.",
    "show": "select:TutorialFuse",
    "highlight": [
     "#lkwhen",
@@ -297,6 +306,7 @@
    "title": "Defuse",
    "text": "Every bomb in this building has an off switch. Usually. Select the keypad TutorialDefusePad: its code is 0451, naturally. Under Logic choose + When it... and the right code is typed, then the step Stop the timer on TutorialFuse. In the game: arm it, run to the keypad, type the code. Ten seconds, and my full confidence.",
    "check": "link:TutorialDefusePad:timerstop:TutorialFuse",
+   "where": "The Inspector of the keypad, + When it... under Logic. The new rule opens in the List tab of the Logic window: add Stop the timer with + Add a step... there.",
    "show": "select:TutorialDefusePad",
    "highlight": [
     "#lkconnect",
@@ -311,6 +321,7 @@
    "title": "Rehearse the bomb",
    "text": "Before you risk a recruit, rehearse. Select the panel, press Graph under Logic, then Try it. Press the player uses the panel, then +5 s: the fuse burns. Type the right code before the ten seconds are up, or press Next and watch What happened. When a rule does not run, Why not? says why, in plain words. It has saved me both eyebrows.",
    "check": "tried:TutorialArmPanel",
+   "where": "The Logic window, Try it tab (Graph under Logic in the Inspector opens the window).",
    "show": "select:TutorialArmPanel",
    "highlight": [
     "[data-lkopen=\"graph\"]",
@@ -325,6 +336,7 @@
    "title": "Ambush",
    "text": "Room 10, the yard. The box on the floor is a zone, TutorialAmbushZone, and two troopers wait at the far end, bored. Select the zone and add a rule When JC walks in: TutorialAmbusher0 turns hostile, or attacks. Add the second trooper to the same rule if you are feeling thorough. In Play, walking in starts the fight. Bring a medkit.",
    "check": "linkany:TutorialAmbushZone:hostile,attack:TutorialAmbusher0",
+   "where": "The Inspector of the zone, + When it... under Logic. The new rule opens in the List tab of the Logic window: add the trooper's step with + Add a step... there.",
    "show": "select:TutorialAmbushZone",
    "highlight": [
     "#lkwhen",
@@ -348,6 +360,7 @@
    "title": "Wire it",
    "text": "Select the button TutorialScriptButton, press Connect and click your script: when the button is used, the script is switched on. Using the button runs your script's Triggered(). Anything a script can do, a button can now do.",
    "check": "linkscript:TutorialScriptButton",
+   "where": "The Inspector of the button, Connect at the top. Connect writes the rule at once: it shows under Logic in the Inspector. To change it, click it there: it opens in the List tab of the Logic window (the rule as steps).",
    "show": "select:TutorialScriptButton",
    "highlight": [
     "#lkconnect"
@@ -382,6 +395,7 @@
    "title": "Moving it on",
    "text": "A phase ends when something happens. Select the BRIEFING button on the west wall, press Connect and click your Phases block: when the player uses the button, the mission goes to its next phase. If the Logic window asks, choose Go to the next phase. The briefing is over the moment someone presses the button. Like every briefing.",
    "check": "phasemove:TutorialBriefingButton",
+   "where": "The Inspector of the BRIEFING button, Connect at the top. Connect writes the rule at once: it shows under Logic in the Inspector. To change it, click it there: it opens in the List tab of the Logic window (the rule as steps).",
    "keepClear": [
     "TutorialBriefingButton"
    ],
@@ -397,6 +411,7 @@
    "title": "When a phase starts",
    "text": "Every phase can start something. Open the Logic tab at the bottom (or Map > Interactions...), then its Phases tab: your three phases, left to right, and what moves the mission between them. Under Retrieval press + When it starts..., then add the step A message on the screen: Get the keycard on the duty desk. It appears the moment the mission enters Retrieval, whoever moved it there.",
    "check": "phaseenter:12:2",
+   "where": "The Logic window, Phases tab (the Logic tab at the bottom, or Map > Interactions...).",
    "keepClear": [
     "TutorialBriefingButton"
    ],
@@ -414,6 +429,7 @@
    "title": "Rehearse the mission",
    "text": "Rehearse it. Select the briefing button, press Graph under Logic, then Try it. Press the player uses Briefing button: What happened shows the mission moving on to Retrieval, and your message. A mission tested on paper before a single trooper is briefed. The budget committee will be furious.",
    "check": "tried:TutorialBriefingButton",
+   "where": "The Logic window, Try it tab (Graph under Logic in the Inspector opens the window).",
    "keepClear": [
     "TutorialBriefingButton"
    ],
@@ -431,6 +447,7 @@
    "title": "Off the shelf",
    "text": "Room 13, the armoury, behind the shutter at the north end of the operations room. It is locked, and some machines are built so often that DeusEdix keeps them ready. Select the shutter, press Graph under Logic, then Patterns. On Keycard door press Place...: the keycard is the one on the duty desk, the door is the shutter. Press Place. Three rules and a reminder, in one step.",
    "check": "pattern:keycard-door:keycard=TutorialKeycard,door=TutorialArmouryDoor",
+   "where": "The Logic window, Graph tab: Patterns is the button at the top of the graph.",
    "show": "select:TutorialArmouryDoor",
    "camera": {
     "from": [
@@ -458,6 +475,7 @@
    "title": "Try the machine",
    "text": "Select the keycard and try it: Graph under Logic, then Try it. Press the player picks up the keycard: What happened says the shutter unlocks. A pattern is only rules, so List and Read show every one of them, and Save as pattern... in the Graph keeps a machine of your own for the next map.",
    "check": "tried:TutorialKeycard",
+   "where": "The Logic window, Try it tab (Graph under Logic in the Inspector opens the window).",
    "show": "select:TutorialKeycard",
    "highlight": [
     "[data-lkopen=\"graph\"]",

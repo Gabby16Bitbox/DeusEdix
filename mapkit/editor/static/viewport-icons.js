@@ -123,11 +123,19 @@ function iconTexture(kind) {
   return texture;
 }
 
+// the icons drawn over the walls (ON_TOP): a cutscene camera's, so it is always there to select and to Connect to, as
+// Unity draws its camera gizmos (Gabby, 3 Dec 2026: "the camera symbol disappears sometimes"; it stood behind a wall
+// or inside the furniture it films, 120 units in front of the view where + Create > Cutscene camera puts it)
+export const ON_TOP = Object.freeze(['camera']);
+export const onTopIcon = (object) => ON_TOP.includes(object?.userData?.viewportIcon);
+
 export function createViewportIcon(actor, color, prop) {
   const spec = viewportIconSpec(actor, color, prop);
+  const top = ON_TOP.includes(spec.kind);
   const material = new THREE.SpriteMaterial({ map: iconTexture(spec.glyph), color: spec.color,
-    transparent: true, alphaTest: 0.08, depthTest: true, depthWrite: false });
+    transparent: true, alphaTest: 0.08, depthTest: !top, depthWrite: false });
   const sprite = new THREE.Sprite(material);
+  if (top) sprite.renderOrder = 5;        // after the walls and the other icons
   sprite.scale.set(spec.size, spec.size, 1);
   sprite.userData.viewportIcon = spec.kind;
   return sprite;
