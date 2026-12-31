@@ -1,4 +1,4 @@
-// Tools > Close an opening (Gabby, 13 Nov 2026: "we can open walls, can we close them, taking the texture around?"):
+// Tools > Fill an opening (Gabby, 13 Nov 2026: "we can open walls, can we close them, taking the texture around?"):
 // a click inside a doorway, a window, a pit or a hole in a ceiling finds the wall round it, measures the opening
 // (its sides, its depth through the wall) and gives the block that fills it. Its front and its back take the
 // texture of the wall in front and behind, laid exactly as there (the same TextureU, TextureV and origin), so the

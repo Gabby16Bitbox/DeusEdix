@@ -21,7 +21,7 @@ export function findLayout(list, name) { return list.find((l) => same(l.name, na
 export function withLayout(list, name, state) {
   const clean = layoutName(name), entry = { name: clean, state };
   if (findLayout(list, clean)) return list.map((l) => (same(l.name, clean) ? entry : l));
-  if (list.length >= MAX_LAYOUTS) throw new Error(`At most ${MAX_LAYOUTS} layouts are kept: delete one first (Window > Delete layout…).`);
+  if (list.length >= MAX_LAYOUTS) throw new Error(`At most ${MAX_LAYOUTS} layouts are kept: delete one first (Window > Layout > Delete…).`);
   return [...list, entry];
 }
 export function withoutLayout(list, name) { return list.filter((l) => !same(l.name, name)); }

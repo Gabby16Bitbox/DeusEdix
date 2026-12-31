@@ -4,7 +4,7 @@ import { readLayouts, findLayout, layoutName, withLayout, withoutLayout, layouts
   uncovered } from './window-layouts.js';
 
 const STORAGE = 'deusedix.workspace.v1';
-// the layouts saved under a name (Window > Save layout as…): the user's, kept in this browser for every project
+// the layouts saved under a name (Window > Layout > Save as…): the user's, kept in this browser for every project
 const LAYOUTS = 'deusedix.workspace.layouts.v1';
 const IDS = ['hierarchy', 'inspector', 'browser', 'console', 'history', 'logic'];
 const DOCKS = ['left', 'right', 'bottom'];
@@ -382,7 +382,7 @@ function createWorkspace() {
     if (name === 'inspect') { state.panels.browser.dock = 'left'; state.active.left = 'hierarchy'; state.sizes.right = 370; }
     apply(); persist(); announce(name === 'default' ? 'Default layout restored' : name === 'scene' ? 'Scene layout' : 'Inspect layout');
   }
-  // Window > Save layout as…, the saved layouts, Delete, Export and Import (menubar.js); a name given is kept cleaned
+  // Window > Layout > Save as…, the saved layouts, Delete, Export and Import (menubar.js); a name given is kept cleaned
   // (layoutName), one already used is replaced
   function saveNamed(name) {
     const clean = layoutName(name);

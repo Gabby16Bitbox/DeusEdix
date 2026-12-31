@@ -746,7 +746,7 @@ function ensureDom() {
       <div class="we-row">Model <button type="button" class="we-pick" data-for="we-file" title="The model and its textures (glTF/GLB, FBX, OBJ...)">Choose…</button><span class="we-fname">none</span>
         <input type="file" class="we-file" multiple accept=".glb,.gltf,.fbx,.obj,.mtl,.dae,.bin,.png,.jpg,.jpeg,.tga,.bmp,.webp" hidden></div>
       <div class="we-h">In the game</div>
-      <label class="we-row">Ammunition <select class="we-ammo"></select><button type="button" class="we-ammo-new" title="Ammunition of your own, with its model">+ New</button><button type="button" class="we-ammo-place" title="Put a box of this ammunition into the open map" disabled>Place</button></label>
+      <label class="we-row">Ammunition <select class="we-ammo"></select></label><div class="we-row we-end"><button type="button" class="we-ammo-new" title="Ammunition of your own, with its model">+ New</button><button type="button" class="we-ammo-place" title="Put a box of this ammunition into the open map" disabled>Place</button></div>
       <div class="we-ammo-form" hidden>
         <label class="we-row">Name <input class="we-a-name" placeholder="HeavySlugs" spellcheck="false"></label>
         <label class="we-row">Shown as <input class="we-a-label" placeholder="Heavy slugs"></label>
@@ -854,7 +854,10 @@ function ensureDom() {
   $('.we-a-cancel').onclick = () => { $('.we-ammo-form').hidden = true; };
   $('.we-a-make').onclick = () => makeAmmo();
   el.addEventListener('keydown', (e) => {
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    const field = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+    // Esc: out of a field first, then the window's own Close (it asks when something is not saved)
+    if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); if (field) el.focus(); else close(); return; }
+    if (field) return;
     const mode = { w: 'translate', e: 'rotate', r: 'scale' }[e.key.toLowerCase()];
     if (mode && W?.gun) { $('.we-gizmo').value = mode; view.tc.setMode(mode); view.tc.attach(view.pivot); e.preventDefault(); }
   });

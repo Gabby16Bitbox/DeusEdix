@@ -9,6 +9,7 @@ import { editorIcon } from './editor-icons.js';
 import { attachToolWindow } from './tool-window.js';
 import { TextureLayers } from './texture-layers.js';
 import { createTexturePaint3D } from './texture-paint-3d.js';
+import { svgCursor } from './view-cursors.js';
 import { mountTextureLayers } from './texture-layer-panel.js';
 import { drawText, fontFamilies, fontOptions, importFont } from './text-style.js';
 
@@ -1515,12 +1516,7 @@ function onKeyUp(e) {
 }
 
 // ---------------------------------------------------------------- Photoshop's shortcuts and pointers
-// the pointer of each tool: a symbol with its point where the tool acts (white over black, seen on any texture)
-function svgCursor(body, hx, hy, fallback) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">`
-    + `<g stroke="#000" stroke-width="3.5" stroke-opacity=".8">${body}</g><g stroke="#fff" stroke-width="1.5">${body}</g></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hx} ${hy}, ${fallback}`;
-}
+// the pointer of each tool: a symbol with its point where the tool acts (view-cursors.js svgCursor)
 const CURSORS = {
   cross: svgCursor('<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>', 12, 12, 'crosshair'),
   picker: svgCursor('<path transform="translate(2 2)" d="m5 12 7-7 3 3-7 7H6l-3 2 1-3zM11 4l5 5M13 5l2-2a1.5 1.5 0 0 1 2 2l-2 2"/>', 5, 19, 'crosshair'),

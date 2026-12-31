@@ -202,6 +202,24 @@ test('a line written in its node: Enter goes on to the next line, said by the ot
   assert.equal(page.active, t.root);                  // the keys are the graph's again
 });
 
+test('a line added in the middle pushes all that follows it, so nothing is left under something else', () => {
+  const t = view({ dialogue: { id: 'd1', title: 'Gate talk', owner: 'Guard', steps: [
+    { id: 'n1', type: 'line', who: 'npc', text: 'Halt.' },
+    { id: 'n2', type: 'choice', options: [{ text: 'Sorry', goto: 'a' }, { text: 'Make me', goto: 'b' }] },
+    { id: 'l1', type: 'label', name: 'a' }, { id: 'n3', type: 'line', who: 'npc', text: 'Move along.' }, { id: 'n4', type: 'end' },
+    { id: 'l2', type: 'label', name: 'b' }, { id: 'n5', type: 'line', who: 'npc', text: 'Very well.' }, { id: 'n6', type: 'end' }] } });
+  // the nodes as first drawn, in the order of the steps after the Start (two lines of the same speaker have one label)
+  const ids = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
+  const was = t.root.querySelectorAll('.gc-node').slice(1).map((e) => e.style.transform.match(/translate\((-?[\d.]+)px,(-?[\d.]+)px\)/).slice(1).map(Number));
+  assert.equal(was.length, ids.length);
+  t.pointer('dblclick', t.nodeOf('n1'), [10, 10]);
+  t.key('Enter', t.field());
+  const by = t.layout.n2[0] - was[1][0];
+  assert.ok(by > 200, 'the answers go on to the right');
+  assert.equal(t.layout.n1, undefined, 'the line before stays');
+  for (let i = 1; i < ids.length; i++) assert.deepEqual(t.layout[ids[i]].map(Math.round), [Math.round(was[i][0] + by), Math.round(was[i][1])], ids[i]);
+});
+
 test('Esc with nothing changed puts the node back as it was; Tab gives the line to the next speaker', () => {
   const t = view();
   t.pointer('dblclick', t.nodeEl('Guard'), [10, 10]);

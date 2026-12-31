@@ -133,6 +133,15 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
     return ix.packages.find(p => p.textures.some(t => t[1].toLowerCase() === ref)) ||
       ix.packages.find(p => p.textures.some(t => t[0].toLowerCase() === shortName(ref)));
   }
+  // a texture typed by name, its short name or Package.Group.Name: its whole name in the game's index, null when no
+  // package has it. A promise of it while the index is not read yet; the name as typed when it cannot be read
+  function refOf(value) {
+    const find = (ix) => {
+      const n = value.toLowerCase(), all = ix.packages.flatMap((p) => p.textures);
+      return (all.find((t) => t[1].toLowerCase() === n) || (n.includes('.') ? null : all.find((t) => t[0].toLowerCase() === n)))?.[1] ?? null;
+    };
+    return index ? find(index) : loadIndex().then(find, () => value);
+  }
   // the package a texture is in (its picture comes with the package's pictures)
   async function pictureOf(name) {
     const u = urlOf(name);
@@ -203,6 +212,14 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
     if (box) box.remove();
     box = null; target = null; picked = '';
     document.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('keydown', keysOutside, true);
+  }
+  // Esc or Enter with the focus elsewhere (a texture tried redraws the panel it is for): they close the picker, and only
+  // it: the faces and the objects selected stay
+  function keysOutside(e) {
+    if (!box || box.contains(e.target) || (e.key !== 'Escape' && e.key !== 'Enter')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    close();
   }
   function outside(e) { if (box && !box.contains(e.target) && !e.target.closest?.('.tp-swatch, .tp-dropper')) close(); }
   // the field again after the Inspector drew itself anew (a change redraws it): by its id or its data-* key
@@ -272,6 +289,7 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
       else if (e.key === 'Enter') close();
     });
     setTimeout(() => document.addEventListener('pointerdown', outside, true));
+    window.addEventListener('keydown', keysOutside, true);
     search.value = name;
     search.focus();
     search.select();
@@ -361,5 +379,5 @@ export function createTexturePicker({ api, getMapTextures, menu, findInMap, favo
   // marked; right click finds it in the map
   function browse(name) { open(null, shortName(name)); }
   favourites?.subscribe(() => { if (box) { renderSources(); render(); } });   // a star clicked: the count, the grid
-  return { open, close, attach, pictureOf, browse, index: loadIndex, openOn };
+  return { open, close, attach, pictureOf, refOf, browse, index: loadIndex, openOn };
 }

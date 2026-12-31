@@ -91,4 +91,18 @@ test('Narrow the selection: nothing to narrow with one kind; a button for each k
   const html = narrowRows(E, [{ kind: 'DeusEx.Light', count: 3, label: 'Light' }, { kind: 'Block', count: 1, label: 'Block' }], () => {}).html;
   assert.match(html, /data-narrow="0"[^>]*>Light <small>3<\/small>/);
   assert.match(html, /data-narrow="1"/);
+  assert.doesNotMatch(html, /hidden|narrow-more/);
+});
+
+test('many kinds selected: the first six, the rest behind one button', () => {
+  const kinds = (n) => Array.from({ length: n }, (_, i) => ({ kind: 'K' + i, count: 20 - i, label: 'Kind' + i }));
+  assert.doesNotMatch(narrowRows(E, kinds(7), () => {}).html, /hidden/);               // never a "+1 more"
+  const r = narrowRows(E, kinds(10), () => {}), html = r.html;
+  assert.equal((html.match(/ hidden /g) || []).length, 4);
+  assert.match(html, /data-narrow-more[^>]*>\+4 more</);
+  const rest = [{ hidden: true }, { hidden: true }]; let gone = 0;
+  const more = { remove: () => { gone++; } };
+  r.wire({ querySelectorAll: (q) => (q.includes('hidden') ? rest : []), querySelector: () => more });
+  more.onclick();
+  assert.deepEqual([rest.every((b) => !b.hidden), gone], [true, 1]);
 });

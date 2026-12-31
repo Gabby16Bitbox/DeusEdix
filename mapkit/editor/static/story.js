@@ -291,15 +291,22 @@ function refreshFlags() {
 }
 // what an object added in the editor is called in the lists: a character's own name, else its class in words
 const NOT_TALKERS = /^(PathNode|PatrolPoint|HidePoint|WanderPoint|AmbushPoint|Teleporter|PlayerStart|Light|Spotlight|TriangleLight|AmbientSound|UCSoundFX|ZoneInfo|UCScript\w*|UCTimer|UCGameFixes|UCEffectPoint|UCCutscene|UCTriggerBox|Trigger)$/;
+// the Name given in the Inspector (edits.props) before the map's own FamiliarName: a character renamed there is
+// called so in the dialogues too (5 Dec 2026: an added Gang Leader named Kwan was still "Triad Lum Path 2")
+function editedName(a) {
+  const e = E()?.edits?.props?.[a.name];
+  return String(e && 'FamiliarName' in e ? e.FamiliarName || '' : '').replace(/^"|"$/g, '').trim();
+}
 function addedLabel(a) {
-  const fam = String((a.props || {}).FamiliarName || '').replace(/^"|"$/g, '');
+  const fam = editedName(a) || String((a.props || {}).FamiliarName || '').replace(/^"|"$/g, '');
   return fam || String(a.cls || '').replace(/([a-z])([A-Z0-9])/g, '$1 $2');
 }
 function talkers() {          // characters first, then objects: the actors that can have a conversation
   const ed = E();
   const added = ed.added || [], names = new Set(added.map((a) => a.name)), deleted = (ed.edits && ed.edits.deleted) || {};
   // the built map's copy of an object also in the editor's list, deleted, or added here and deleted since: once
-  const base = (ed.baseActors || []).filter((a) => a.talker && !names.has(a.name) && !deleted[a.name] && !/^UCEdit\d+$/.test(a.name));
+  const base = (ed.baseActors || []).filter((a) => a.talker && !names.has(a.name) && !deleted[a.name] && !/^UCEdit\d+$/.test(a.name))
+    .map((a) => { const n = editedName(a); return n ? Object.assign({}, a, { label: n }) : a; });
   const list = base.concat(added.filter((a) => !NOT_TALKERS.test(a.cls || ''))
     .map((a) => Object.assign({ talker: true, kind: /Custom|Male|Female|Bum|Scientist|Troop|Soldier|Thug|Pawn/i.test(a.cls) ? 'pawn' : 'prop', label: addedLabel(a) }, a)));
   return list.sort((a, b) => (a.kind === 'pawn' ? 0 : 1) - (b.kind === 'pawn' ? 0 : 1) || a.name.localeCompare(b.name));
@@ -542,7 +549,7 @@ function actionBody(a) {
     + (cutscenes().length ? '' : '<div class="tip" style="margin:2px 0">No cutscene in this map yet: + Cutscene in the bottom bar.</div>');
   if (a.type === 'infolink') return `<div class="f"><select data-k="infolink"><option value="">(choose)</option>${story.infolinks.map((il) => `<option value="${esc(il.id)}" ${il.id === a.infolink ? 'selected' : ''}>${esc(il.title || il.id)}</option>`).join('')}</select></div>`;
   if (a.type === 'npc') return `<div class="f">${actorSelect(pawns(), a.actor, 'who')}${locButton('data-aloc="1"')} ${optSelect(NPC_ACTS, a.act || 'goto')}</div>`
-    + (a.act === 'goto' || a.act === 'run' ? pointHtml(a.at) + `<div class="f"><label title="The way a man would walk, on the walkable area (View > Walkable area), without path nodes; it goes into the map at Rebuild. Off: on the AI paths, as the game's characters go"><input type="checkbox" data-k="nav" ${a.nav ? 'checked' : ''}> on the walkable area</label></div>` : '')
+    + (a.act === 'goto' || a.act === 'run' ? pointHtml(a.at) + `<div class="f"><label title="The way a man would walk, on the walkable area (View > AI paths > Walkable area), without path nodes; it goes into the map at Rebuild. Off: on the AI paths, as the game's characters go"><input type="checkbox" data-k="nav" ${a.nav ? 'checked' : ''}> on the walkable area</label></div>` : '')
     + (a.act === 'sit' ? `<div class="f"><label>Chair</label><span style="min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(a.seat || '')}">${esc(a.seat || 'None chosen')}</span><button data-seatpick title="Pick a game chair, bench or sofa in the scene. Pieces alone have no seat points.">${a.seat ? 'Change…' : 'Pick…'}</button></div>` : '')
     + (a.act === 'join' ? `<div class="f">faction ${facInput(a.faction)}</div>` : '')
     + (a.act === 'hostile' || a.act === 'attack' ? `<div class="f"><label><input type="checkbox" data-k="alone" ${a.alone ? 'checked' : ''}> alone: only this character</label></div>

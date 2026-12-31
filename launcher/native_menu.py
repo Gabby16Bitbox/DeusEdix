@@ -34,6 +34,10 @@ def _item(value, known=None):
             result[field] = value[field]
     if 'shortcut' in value:
         result['shortcut'] = '' if value['shortcut'] == '' else _text(value['shortcut'], 48, 'shortcut')
+    # a command of a submenu: the submenu's name, and the command's own in it when shorter (menubar.js)
+    for field, limit in (('group', 40), ('short', 120)):
+        if field in value:
+            result[field] = _text(value[field], limit, field)
     return result
 
 
@@ -51,7 +55,7 @@ def _snapshot(value):
         items = []
         for entry in entries:
             if isinstance(entry, dict) and entry.get('sep') is True and 'id' not in entry:
-                items.append({'sep': True})
+                items.append({'sep': True, **({'group': _text(entry['group'], 40, 'group')} if 'group' in entry else {})})
                 continue
             item = _item(entry)
             if 'label' not in item or item['id'] in ids:
@@ -106,6 +110,7 @@ class NativeMenus:
         self._native_bindings = _native_bindings
         self._menu = None
         self._items = {}
+        self._submenus = []
         self._handlers = []
         self._structure = None
         self._last_error = ''
@@ -144,7 +149,7 @@ class NativeMenus:
     @staticmethod
     def _apply(item, state):
         if 'label' in state:
-            item.Text = _caption(state['label'])
+            item.Text = _caption(state['short'] if 'group' in state and 'short' in state else state['label'])
         if 'enabled' in state:
             item.Enabled = state['enabled']
         if 'checked' in state:
@@ -155,9 +160,10 @@ class NativeMenus:
     def _sync_headings(self):
         # A modal tool disables every map command. Disable its headings too:
         # otherwise WinForms still handles Alt+E/F and steals the Studio's keys.
-        for heading in self._menu.Items:
+        # A submenu with nothing to choose goes off the same way, before its menu.
+        for heading in self._submenus + list(self._menu.Items):
             enabled = any(getattr(item, 'Enabled', False) for item in heading.DropDownItems
-                          if item in self._items.values())
+                          if item in self._items.values() or item in self._submenus)
             if not enabled:
                 heading.HideDropDown()
             heading.Enabled = enabled
@@ -166,7 +172,7 @@ class NativeMenus:
     def install(self, menu_snapshot):
         try:
             snapshot = _snapshot(menu_snapshot)
-            structure = [(menu['title'], [item.get('id') for item in menu['items']]) for menu in snapshot]
+            structure = [(menu['title'], [(item.get('id'), item.get('group')) for item in menu['items']]) for menu in snapshot]
 
             def install_on_ui(form):
                 if self._menu is not None and not self._menu.IsDisposed and self._structure == structure:
@@ -182,16 +188,23 @@ class NativeMenus:
                 candidate.Dock = forms.DockStyle.Top
                 candidate.TabStop = False
                 candidate.GripStyle = forms.ToolStripGripStyle.Hidden
-                items, handlers = {}, []
+                items, submenus, handlers = {}, [], []
                 previous_main = form.MainMenuStrip
                 attached = False
                 try:
                     for menu in snapshot:
                         # Standard Windows Alt+first-letter navigation.
                         heading = forms.ToolStripMenuItem('&' + _caption(menu['title']))
+                        group, holder = None, heading           # the rows of one submenu come one after the other
                         for state in menu['items']:
+                            if state.get('group') != group:
+                                group, holder = state.get('group'), heading
+                                if group is not None:
+                                    holder = forms.ToolStripMenuItem(_caption(group))
+                                    heading.DropDownItems.Add(holder)
+                                    submenus.append(holder)
                             if state.get('sep'):
-                                heading.DropDownItems.Add(forms.ToolStripSeparator())
+                                holder.DropDownItems.Add(forms.ToolStripSeparator())
                                 continue
                             item = forms.ToolStripMenuItem()
                             self._apply(item, state)
@@ -204,7 +217,7 @@ class NativeMenus:
                             item.Click += clicked
                             handlers.append(clicked)
                             items[command] = item
-                            heading.DropDownItems.Add(item)
+                            holder.DropDownItems.Add(item)
                         candidate.Items.Add(heading)
                     form.SuspendLayout()
                     try:
@@ -223,7 +236,8 @@ class NativeMenus:
                     candidate.Dispose()
                     raise
                 old = self._menu
-                self._menu, self._items, self._handlers, self._structure = candidate, items, handlers, structure
+                self._menu, self._items, self._submenus = candidate, items, submenus
+                self._handlers, self._structure = handlers, structure
                 self._sync_headings()
                 if old is not None and old is not candidate:
                     try:

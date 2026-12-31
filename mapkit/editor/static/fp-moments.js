@@ -20,8 +20,9 @@ const OFFSET_FOV = 75;
 const SNAP = 0.05;
 const PF_MASKED = 0x2, PF_TRANSLUCENT = 0x4;        // a mesh face's flags, as the game's PolyFlags                     // seconds a key dragged on the timeline snaps to (Shift: free)
 const STYLE = `
-.fpm { width:min(1180px, 96vw); max-height:94vh; overflow:auto; }
+body .map-dialog.fpm { width:min(1180px, 96vw); max-height:94vh; overflow:auto; }
 .fpm form { display:flex; flex-direction:column; gap:8px; min-height:0; }
+.fpm form > :not(header, footer) { margin-left:12px !important; margin-right:12px !important; }
 .fpm .fpm-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .fpm .fpm-body { display:flex; flex-wrap:wrap; gap:8px; min-height:0; }
 .fpm .fpm-left { flex:1 1 440px; min-width:0; display:flex; flex-direction:column; gap:6px; }
@@ -30,7 +31,7 @@ const STYLE = `
 .fpm .fpm-view canvas { width:100%; height:100%; display:block; }
 .fpm .fpm-note { position:absolute; inset:auto 8px 8px 8px; color:var(--text); font-size:11px; text-shadow:0 1px 2px #000; pointer-events:none; }
 .fpm .fpm-right { flex:1 1 400px; min-width:0; overflow:auto; max-height:66vh; display:flex; flex-direction:column; gap:4px; }
-.fpm .fpm-right .cat { margin-top:6px; }
+.fpm .fpm-right .cat { margin-top:6px; padding-left:0; padding-right:0; }
 .fpm .row { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .fpm .fpm-right [data-k="seq"] { min-width:110px; }
 .fpm input[type=number] { width:56px; }

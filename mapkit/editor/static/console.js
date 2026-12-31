@@ -155,7 +155,7 @@ out.addEventListener('click', (e) => {
   if (ref.dataset.actor) return ed.selectActor(ref.dataset.actor);
   const rule = sameMap && (ed.edits.links || []).find((l) => l.id === ref.dataset.rule);
   if (rule && rule.src) ed.selectActor(rule.src);
-  else if (rule) ed.log?.(`Rule ${rule.id}: ${rule.label || ''} (Map > Logic shows the rules of the map start)`);
+  else if (rule) ed.log?.(`Rule ${rule.id}: ${rule.label || ''} (Map > Interactions shows the rules of the map start)`);
 });
 // the lines picked to copy, as in a list: a click picks one, Ctrl+click one more (or one less), Shift+click those in
 // between; a drag still selects text (and Ctrl+C copies that text)

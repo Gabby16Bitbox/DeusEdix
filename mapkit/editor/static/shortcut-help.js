@@ -121,6 +121,12 @@ export const MODES = [
     { key: ['Esc', 'right-click'], show: 'Esc / right-click', label: 'Cancel', does: 'Ends the slip: nothing changes' }],
   held: { Shift: [{ key: 'Shift', label: 'Finer', does: "Held: the texture goes an eighth of the pointer's way, the wheel a sixteenth of a doubling" }],
     Ctrl: [{ key: 'Ctrl', label: 'Snap', does: 'Held: the pan snaps to an eighth of the tile, the wheel to whole powers of two' }] } },
+  // the Slip tool (texture-slip-tool.js): on until it is ended, a slip each time the button is held on a face
+  { id: 'sliptool', label: 'Slip tool', fill: [], keys: [
+    { key: 'drag', label: 'Slide the texture', does: 'Drag a wall, floor or ceiling: its texture goes with the pointer (the wheel meanwhile sizes it, Shift finer, Ctrl snaps)' },
+    { action: 'faceslip', label: 'End', does: 'Ends the Slip tool' }, { key: 'Esc', label: 'End', does: 'Ends the Slip tool' },
+    { action: 'move' }, { action: 'faces' }, { action: 'undo' }, LOOK],
+  held: { Shift: [{ key: 'Shift+drag', label: 'With the others', does: 'Slides the face pressed together with the faces already selected' }] } },
   { id: 'aim', label: 'Aim', keys: [{ key: 'click', label: 'The point', does: 'The selection turns to look at the point clicked' },
     { key: 'Esc', label: 'Cancel', does: 'Cancels Aim at a point' }, { action: 'undo' }, LOOK] },
   { id: 'pilot', label: 'Pilot', keys: [{ key: 'right-drag', label: 'Fly it', does: 'Right mouse held and W A S D: the view flies, the piloted object goes along' },
@@ -138,7 +144,7 @@ const TOOLS = { translate: 'move', rotate: 'rotate', scale: 'scale' };      // t
 const DRAWN = { stairs: 'stairs', roof: 'roof' };      // what is drawn with keys of its own (the rest: 'draw')
 
 // the mode the 3D view is in, from what app.js says (shortcutState): the first that holds, the most particular first.
-// s: { map, fly, slip (a Texture Slip going on), pilot, aim, route, draw: its kind, place: 'object' | 'block', vertices,
+// s: { map, fly, slip (a Texture Slip going on), slipTool (the Slip tool on, no slip going on), pilot, aim, route, draw: its kind, place: 'object' | 'block', vertices,
 // measure, faces, cutscene, selected, tool: the gizmo's mode }; '' without a map
 export function modeOf(s) {
   if (!s || !s.map) return '';
@@ -151,6 +157,7 @@ export function modeOf(s) {
   if (s.place) return s.place === 'block' ? 'block' : 'place';
   if (s.vertices) return 'vertices';
   if (s.measure) return 'measure';
+  if (s.slipTool) return 'sliptool';
   if (s.faces) return 'faces';
   if (s.cutscene) return 'cutscene';
   if (s.selected) return TOOLS[s.tool] || 'move';

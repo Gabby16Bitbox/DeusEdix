@@ -14,6 +14,7 @@ import { findKey, modsOf } from './shortcut-help.js';
 import { createShortcutBar, escapeHtml } from './shortcut-bar.js';
 import { MAX_LAYOUTS } from './window-layouts.js';
 import { askName, askPresets } from './prop-sets-dialog.js';
+import { FLY_WAIT, flyAt } from './flyout.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const PREFS = 'deusedix.prefs';
@@ -41,7 +42,7 @@ const ACTIONS = [
   ['pushgrid', 'Push the selection to the grid', 'Ctrl+\\', 'edit'], ['gridless', 'Grid step: half', 'Ctrl+[', 'edit'], ['gridmore', 'Grid step: double', 'Ctrl+]', 'edit'],
   ['block', 'Add a block', 'B', 'edit'], ['paths', 'AI paths', 'P', 'edit'], ['light', 'Lighting of the view', 'L', 'edit'],
   ['faces', 'Face selection on / off', 'Q', 'edit'], ['vertices', 'Edit vertices of a block on / off', 'V', 'edit'],
-  ['faceslip', 'Slip the texture (move: roll it, wheel: size it)', 'Y', 'edit'],
+  ['faceslip', 'Slip tool: drag a wall and its texture slides', 'Y', 'edit'],
   ['measure', 'Measure distances on / off', 'M', 'edit'], ['isolate', 'Isolate the selection on / off', 'Shift+H', 'edit'],
   ['nest', 'Nest the selection', 'Ctrl+G', 'edit'], ['unnest', 'Un-nest', 'Ctrl+Shift+G', 'edit'],
   ['palette', 'Search everything: commands, objects, assets', 'Ctrl+K', 'edit'],
@@ -192,6 +193,10 @@ const lightItem = (mode, label) => ({ label, checked: () => !ed()?.viewMode && (
   run: () => { const s = $('#lightmode'); s.value = mode; s.dispatchEvent(new Event('change')); } });
 // UnrealEd's views of the map (view-modes.js): the lighting items bring the textured world back
 const viewItem = (mode, label) => ({ label, map: true, checked: () => ed()?.viewMode === mode, run: () => ed()?.setViewMode(mode) });
+// A menu: its commands, separators, and submenus ({ sub: its name, items }; now: the submenu's row says which of its
+// commands is ticked). A menu holds what is used all the time, its submenus the rest: no more rows than a glance takes
+// (31 Dec 2026: Edit had 51 of them, taller than the screen). In a submenu a command may have a shorter name (short); its
+// whole one (label) is what the palette and the desktop app's older launchers show.
 const MENUS = [
   ['File', [
     { label: 'Projects...', run: () => window.__projects?.show() },
@@ -224,67 +229,88 @@ const MENUS = [
     { label: 'Cut', key: 'cut', run: () => press('cut') },
     { label: 'Copy', key: 'copy', run: () => press('copy') },
     { label: 'Paste', key: 'paste', run: () => press('paste') },
-    // UnrealEd's clipboard: T3D text both ways (Ctrl+V also takes T3D copied in UnrealEd)
-    { label: 'Copy as T3D (UnrealEd)', map: true, run: () => ed()?.copyAsT3D() },
-    { label: 'Paste T3D (UnrealEd)', map: true, run: () => ed()?.pasteT3D() },
-    // the properties of the selection, as Unity's Copy Component and Paste Component Values (more in the Inspector's ⋮)
-    { label: 'Copy properties', map: true, run: () => ed()?.copyProperties() },
-    { label: 'Paste properties…', map: true, enabled: () => !!ed()?.propertyClip, run: () => ed()?.pasteProperties() },
     { label: 'Duplicate', key: 'duplicate', run: () => press('duplicate') },
     { label: 'Delete', key: 'delete', run: () => press('delete') },
     // another class for each selected object, at its place and under its name, as Unity's prefab Replace (replace-class.js)
     { label: 'Replace with…', map: true, run: () => ed()?.replaceSelection() },
+    { sub: 'Copy and paste special', items: [
+      // the properties of the selection, as Unity's Copy Component and Paste Component Values (more in the Inspector's ⋮)
+      { label: 'Copy properties', map: true, run: () => ed()?.copyProperties() },
+      { label: 'Paste properties…', map: true, enabled: () => !!ed()?.propertyClip, run: () => ed()?.pasteProperties() },
+      sep,
+      // UnrealEd's clipboard: T3D text both ways (Ctrl+V also takes T3D copied in UnrealEd)
+      { label: 'Copy as T3D (UnrealEd)', map: true, run: () => ed()?.copyAsT3D() },
+      { label: 'Paste T3D (UnrealEd)', map: true, run: () => ed()?.pasteT3D() },
+    ] },
     sep,
-    // selecting, as Unity's: of what can be picked (shown, not locked); the last selections; slots
-    { label: 'Select all', key: 'selectall', run: () => press('selectall') },
-    { label: 'Invert selection', key: 'invert', run: () => press('invert') },
-    { label: 'Deselect', key: 'deselect', run: () => press('deselect') },
-    { label: 'Previous selection', key: 'selback', run: () => press('selback') },
-    { label: 'Next selection', key: 'selnext', run: () => press('selnext') },
-    { label: 'Keep selection in slot 1 (Ctrl+Alt+1…9, back with Alt+1…9)', map: true, run: () => ed()?.keepSelection('1') },
-    sep,
+    { sub: 'Select', items: [
+      // selecting, as Unity's: of what can be picked (shown, not locked); the last selections; slots
+      { label: 'Select all', key: 'selectall', run: () => press('selectall') },
+      { label: 'Invert selection', key: 'invert', run: () => press('invert') },
+      { label: 'Deselect', key: 'deselect', run: () => press('deselect') },
+      { label: 'Select all of this class', map: true, run: () => ed()?.selectAllOfClass() },
+      sep,
+      { label: 'Previous selection', key: 'selback', run: () => press('selback') },
+      { label: 'Next selection', key: 'selnext', run: () => press('selnext') },
+      { label: 'Keep selection in slot 1 (Ctrl+Alt+1…9, back with Alt+1…9)', map: true, run: () => ed()?.keepSelection('1') },
+      sep,
+      // as Unity's Find References in Scene: the Hierarchy's search shows what points at the selection, what it points at
+      { label: 'Find references', map: true, run: () => ed()?.findReferences() },
+    ] },
     { label: 'Nest', key: 'nest', run: () => press('nest') },
     { label: 'Un-nest', key: 'unnest', run: () => press('unnest') },
     sep,
-    { label: 'Move tool', key: 'move', run: () => press('move') },
-    { label: 'Rotate tool', key: 'rotate', run: () => press('rotate') },
-    { label: 'Scale tool', key: 'scale', run: () => press('scale') },
-    // the gizmo, as Unity's toolbar: a group about the last one picked (else its middle), the object's own axes
-    { label: 'Gizmo: Pivot', key: 'pivot', checked: () => ed()?.gizmo?.pivot === 'pivot', run: () => press('pivot') },
-    { label: 'Gizmo: Local', key: 'space', checked: () => ed()?.gizmo?.space === 'local', run: () => press('space') },
-    { label: 'Aim at a point…', key: 'aim', map: true, run: () => ed()?.armAim() },
-    // the selection and the 3D view's camera, as Unity's GameObject menu (view-align.js)
-    { label: 'Align with view', key: 'alignview', map: true, run: () => press('alignview') },
-    { label: 'Move to view', key: 'movetoview', map: true, run: () => press('movetoview') },
-    { label: 'Face selection', key: 'faces', checked: () => !!ed()?.surfaceTools.mode, run: () => press('faces') },
-    // as ProBuilder's Grow Selection: the faces next to the selected ones (face-grow.js); its keys work in Face selection
-    { label: 'Grow face selection', key: 'facegrow', map: true, enabled: () => !!ed()?.surfaceTools.hasSelection, run: () => ed()?.surfaceTools.grow(false) },
-    { label: 'Grow face selection (any angle)', key: 'facegrowall', map: true, enabled: () => !!ed()?.surfaceTools.hasSelection, run: () => ed()?.surfaceTools.grow(true) },
-    // as Premiere's slip tool: the selected faces' texture rolled and sized with the pointer, live (texture-slip-ui.js)
-    { label: 'Slip the texture', key: 'faceslip', map: true, enabled: () => !!ed()?.surfaceTools.hasSelection, run: () => press('faceslip') },
-    { label: 'Edit vertices', key: 'vertices', map: true, checked: () => !!ed()?.vertexEdit?.active, run: () => press('vertices') },
-    { label: 'Select all of this class', map: true, run: () => ed()?.selectAllOfClass() },
-    // as Unity's Find References in Scene: the Hierarchy's search shows what points at the selection, what it points at
-    { label: 'Find references', map: true, run: () => ed()?.findReferences() },
-    // UnrealEd's brush clipping, on the editor's blocks (brush-ops.js)
-    { label: 'Clip block', map: true, run: () => ed()?.armClip() },
-    { label: 'Intersect blocks', map: true, run: () => ed()?.intersectBlocks() },
-    { label: 'Deintersect blocks', map: true, run: () => ed()?.deintersectBlocks() },
-    // UnrealEd's Order: the blocks are built in their order (a hole cuts the solid blocks before it)
-    { label: 'Order: to first', map: true, run: () => ed()?.orderBlocks(true) },
-    { label: 'Order: to last', map: true, run: () => ed()?.orderBlocks(false) },
-    // UnrealEd's Transform > Mirror, about the middle of the selection (mirror.js)
-    { label: 'Mirror X', map: true, run: () => ed()?.mirrorSelection(0) },
-    { label: 'Mirror Y', map: true, run: () => ed()?.mirrorSelection(1) },
-    { label: 'Mirror Z', map: true, run: () => ed()?.mirrorSelection(2) },
-    { label: 'Grid snap', key: 'snap', checked: () => !!ed()?.snapOn, run: () => press('snap') },
-    // as Unity's: each selected thing onto the nearest grid point; the grid step halved or doubled
-    { label: 'Push to grid', key: 'pushgrid', run: () => press('pushgrid') },
-    { label: 'Grid step: half', key: 'gridless', run: () => press('gridless') },
-    { label: 'Grid step: double', key: 'gridmore', run: () => press('gridmore') },
-    // Drop to floor / Stick to surface: the one checked is what End (and the Drop button) does
-    { label: 'Drop to floor', get key() { return ed()?.placeMode === 'stick' ? '' : 'drop'; }, checked: () => ed()?.placeMode !== 'stick', run: () => ed()?.placeSelected('drop') },
-    { label: 'Stick to surface', get key() { return ed()?.placeMode === 'stick' ? 'drop' : ''; }, checked: () => ed()?.placeMode === 'stick', run: () => ed()?.placeSelected('stick') },
+    { sub: 'Tools', items: [
+      { label: 'Move tool', key: 'move', run: () => press('move') },
+      { label: 'Rotate tool', key: 'rotate', run: () => press('rotate') },
+      { label: 'Scale tool', key: 'scale', run: () => press('scale') },
+      sep,
+      // the gizmo, as Unity's toolbar: a group about the last one picked (else its middle), the object's own axes
+      { label: 'Gizmo: Pivot', key: 'pivot', checked: () => ed()?.gizmo?.pivot === 'pivot', run: () => press('pivot') },
+      { label: 'Gizmo: Local', key: 'space', checked: () => ed()?.gizmo?.space === 'local', run: () => press('space') },
+    ] },
+    { sub: 'Textures', items: [
+      { label: 'Face selection', key: 'faces', checked: () => !!ed()?.surfaceTools.mode, run: () => press('faces') },
+      // as Premiere's slip tool: a wall dragged and its texture slides, the wheel sizes it (texture-slip-tool.js)
+      { label: 'Slip tool', key: 'faceslip', map: true, checked: () => !!ed()?.slipTool?.on, run: () => press('faceslip') },
+      sep,
+      // as ProBuilder's Grow Selection: the faces next to the selected ones (face-grow.js); its keys work in Face selection
+      { label: 'Grow face selection', key: 'facegrow', map: true, enabled: () => !!ed()?.surfaceTools.hasSelection, run: () => ed()?.surfaceTools.grow(false) },
+      { label: 'Grow face selection (any angle)', key: 'facegrowall', map: true, enabled: () => !!ed()?.surfaceTools.hasSelection, run: () => ed()?.surfaceTools.grow(true) },
+    ] },
+    { sub: 'Blocks', items: [
+      { label: 'Edit vertices', key: 'vertices', map: true, checked: () => !!ed()?.vertexEdit?.active, run: () => press('vertices') },
+      // UnrealEd's brush clipping, on the editor's blocks (brush-ops.js)
+      { label: 'Clip block', map: true, run: () => ed()?.armClip() },
+      { label: 'Intersect blocks', map: true, run: () => ed()?.intersectBlocks() },
+      { label: 'Deintersect blocks', map: true, run: () => ed()?.deintersectBlocks() },
+      sep,
+      // UnrealEd's Order: the blocks are built in their order (a hole cuts the solid blocks before it)
+      { label: 'Order: to first', map: true, run: () => ed()?.orderBlocks(true) },
+      { label: 'Order: to last', map: true, run: () => ed()?.orderBlocks(false) },
+    ] },
+    { sub: 'Align and place', items: [
+      // Drop to floor / Stick to surface: the one checked is what End (and the Drop button) does
+      { label: 'Drop to floor', get key() { return ed()?.placeMode === 'stick' ? '' : 'drop'; }, checked: () => ed()?.placeMode !== 'stick', run: () => ed()?.placeSelected('drop') },
+      { label: 'Stick to surface', get key() { return ed()?.placeMode === 'stick' ? 'drop' : ''; }, checked: () => ed()?.placeMode === 'stick', run: () => ed()?.placeSelected('stick') },
+      sep,
+      { label: 'Aim at a point…', key: 'aim', map: true, run: () => ed()?.armAim() },
+      // the selection and the 3D view's camera, as Unity's GameObject menu (view-align.js)
+      { label: 'Align with view', key: 'alignview', map: true, run: () => press('alignview') },
+      { label: 'Move to view', key: 'movetoview', map: true, run: () => press('movetoview') },
+      sep,
+      // UnrealEd's Transform > Mirror, about the middle of the selection (mirror.js)
+      { label: 'Mirror X', map: true, run: () => ed()?.mirrorSelection(0) },
+      { label: 'Mirror Y', map: true, run: () => ed()?.mirrorSelection(1) },
+      { label: 'Mirror Z', map: true, run: () => ed()?.mirrorSelection(2) },
+    ] },
+    { sub: 'Grid', items: [
+      { label: 'Grid snap', key: 'snap', checked: () => !!ed()?.snapOn, run: () => press('snap') },
+      // as Unity's: each selected thing onto the nearest grid point; the grid step halved or doubled
+      { label: 'Push to grid', key: 'pushgrid', run: () => press('pushgrid') },
+      { label: 'Grid step: half', key: 'gridless', run: () => press('gridless') },
+      { label: 'Grid step: double', key: 'gridmore', run: () => press('gridmore') },
+    ] },
     sep,
     // as Unity's Search (Ctrl+K): these menus' commands, the map's objects, classes to place, textures, sounds, the
     // Settings pages and the panels in one box (command-palette.js); no map needed
@@ -292,32 +318,43 @@ const MENUS = [
     { label: 'Find object...', run: () => { window.__workspace?.show('hierarchy'); const s = $('#hsearch'); if (s) { s.focus(); s.select(); } } },
   ]],
   ['View', [
-    lightItem('shaded', 'Shaded'), lightItem('lit', 'Game lighting'), lightItem('unlit', 'Unlit'),
-    viewItem('wire', 'Wireframe'), viewItem('cuts', 'BSP cuts'), viewItem('zones', 'Zones'), viewItem('lightmap', 'Lightmap detail'),
-    { label: 'Next lighting', key: 'light', run: () => press('light') },
+    { sub: 'View as', now: true, items: [
+      lightItem('shaded', 'Shaded'), lightItem('lit', 'Game lighting'), lightItem('unlit', 'Unlit'),
+      sep,
+      viewItem('wire', 'Wireframe'), viewItem('cuts', 'BSP cuts'), viewItem('zones', 'Zones'), viewItem('lightmap', 'Lightmap detail'),
+      sep,
+      { label: 'Next lighting', key: 'light', run: () => press('light') },
+    ] },
     // as Unity's Scene view Effects: the Lit view moves as the game does (lamps, coronas, panning, a zone's view fog)
     { label: 'Sky preview', map: true, checked: () => !!ed()?.skyPreviewOn, run: () => ed()?.setSkyPreview(!ed().skyPreviewOn) },
     { label: 'Effects', map: true, checked: () => !!ed()?.effectsOn, run: () => ed()?.setEffects(!ed().effectsOn) },
     // as Unity's Scene view audio: the map's ambient sounds heard round the camera (ambient-sound.js, scene-audio.js)
     { label: 'Hear the map', map: true, checked: () => !!ed()?.audioOn, run: () => ed()?.setAudio(!ed().audioOn) },
     sep,
-    { label: 'AI paths', key: 'paths', checked: () => !!document.getElementById('pathsbtn')?.classList.contains('on'), run: click('pathsbtn') },
-    { label: 'Test a route', map: true, run: () => { const p = document.getElementById('pathsbtn'), n = document.getElementById('navbtn'); if (p && n && !p.classList.contains('on') && !n.classList.contains('on')) p.click(); click('routebtn')(); } },
-    { label: 'Walkable area', map: true, checked: () => !!document.getElementById('navbtn')?.classList.contains('on'), run: click('navbtn') },
-    // the logic's wires in the 3D view (logic-wires.js), as TrenchBroom's entity links
-    ...[['off', 'Logic wires: off'], ['selected', 'Logic wires: selected object'], ['chain', 'Logic wires: selected chain'], ['all', 'Logic wires: all']]
-      .map(([mode, label]) => ({ label, map: true, checked: () => ed()?.logicWireMode === mode, run: () => ed()?.setLogicWireMode(mode) })),
     { label: 'Frame selection', key: 'focus', map: true, run: () => press('focus') },
     { label: 'Align view to selected', key: 'viewtoselected', map: true, run: () => press('viewtoselected') },
     { label: 'Pilot selection', key: 'pilot', map: true, checked: () => !!ed()?.piloting, run: () => press('pilot') },
     { label: 'Isolate selection', key: 'isolate', map: true, checked: () => !!ed()?.sceneView?.isolated, run: () => press('isolate') },
-    { label: 'Show hidden objects for now', map: true, checked: () => !!ed()?.sceneView?.reveal, run: () => ed()?.toggleRevealHidden() },
-    { label: 'Show all objects', map: true, run: () => ed()?.showAllObjects() },
-    { label: 'Unlock all objects', map: true, run: () => ed()?.unlockAllObjects() },
-    sep,
-    { label: 'Measure', key: 'measure', map: true, checked: () => !!ed()?.measure?.active, run: () => press('measure') },
-    { label: 'Grid in the 3D view', map: true, checked: () => !!ed()?.gridShown, run: () => ed()?.setViewGrid(!ed().gridShown) },
     { label: 'Keep this view (Ctrl+1…9, back with 1…9)', map: true, run: () => ed()?.keepView('1') },
+    sep,
+    { sub: 'Hidden and locked objects', items: [
+      { label: 'Show hidden objects for now', map: true, checked: () => !!ed()?.sceneView?.reveal, run: () => ed()?.toggleRevealHidden() },
+      { label: 'Show all objects', map: true, run: () => ed()?.showAllObjects() },
+      { label: 'Unlock all objects', map: true, run: () => ed()?.unlockAllObjects() },
+    ] },
+    { sub: 'AI paths', items: [
+      { label: 'AI paths', short: 'Show AI paths', key: 'paths', checked: () => !!document.getElementById('pathsbtn')?.classList.contains('on'), run: click('pathsbtn') },
+      { label: 'Walkable area', map: true, checked: () => !!document.getElementById('navbtn')?.classList.contains('on'), run: click('navbtn') },
+      { label: 'Test a route', map: true, run: () => { const p = document.getElementById('pathsbtn'), n = document.getElementById('navbtn'); if (p && n && !p.classList.contains('on') && !n.classList.contains('on')) p.click(); click('routebtn')(); } },
+    ] },
+    // the logic's wires in the 3D view (logic-wires.js), as TrenchBroom's entity links
+    { sub: 'Logic wires', now: true, items: [
+      ...[['off', 'Off'], ['selected', 'Selected object'], ['chain', 'Selected chain'], ['all', 'All']]
+        .map(([mode, short]) => ({ label: `Logic wires: ${short.toLowerCase()}`, short, map: true, checked: () => ed()?.logicWireMode === mode, run: () => ed()?.setLogicWireMode(mode) })),
+    ] },
+    { label: 'Grid in the 3D view', map: true, checked: () => !!ed()?.gridShown, run: () => ed()?.setViewGrid(!ed().gridShown) },
+    { label: 'Measure', key: 'measure', map: true, checked: () => !!ed()?.measure?.active, run: () => press('measure') },
+    sep,
     // UnrealEd's orthographic views, each a pane at the right of the 3D view (ortho-views.js); off at first
     ...[['top', 'Top view'], ['front', 'Front view'], ['side', 'Side view']].map(([k, label]) => ({
       label, checked: () => !!ed()?.orthoViews?.has(k), run: () => ed()?.orthoViews?.toggle(k) })),
@@ -327,11 +364,14 @@ const MENUS = [
   ]],
   ['Map', [
     { label: 'Rebuild', run: click('build') },
-    { label: 'Full rebuild (including unchanged)', run: () => ed()?.rebuild('full') },
-    { label: 'Rebuild lighting', run: () => ed()?.rebuild('lighting') },
-    { label: 'Rebuild AI paths', run: () => ed()?.rebuild('paths') },
+    { sub: 'Rebuild only', items: [
+      { label: 'Full rebuild (including unchanged)', short: 'Everything, unchanged too', run: () => ed()?.rebuild('full') },
+      { label: 'Rebuild lighting', short: 'Lighting', run: () => ed()?.rebuild('lighting') },
+      { label: 'Rebuild AI paths', short: 'AI paths', run: () => ed()?.rebuild('paths') },
+      experimentalGeometryItem(),
+    ] },
     { label: 'Fill AI paths', map: true, run: () => ed()?.fillPaths() },
-    experimentalGeometryItem(),
+    { label: 'Check map', run: click('checkbtn') },
     sep,
     { label: 'Play in editor', run: () => ed()?.play('embedded') },
     { label: 'Play in game window', run: () => ed()?.play('external') },
@@ -341,35 +381,39 @@ const MENUS = [
     { label: 'Install map...', run: click('install') },
     sep,
     { label: 'Story...', run: click('storybtn') },
-    { label: 'Map settings...', run: click('mapsetbtn') },
-    { label: 'Sky & time of day...', run: () => ed()?.openSky() },
-    { label: 'Map links...', run: click('linksbtn') },
-    { label: 'Factions...', run: click('factionsbtn') },
     { label: 'Interactions...', run: click('logicbtn') },
     { label: 'Mission phases...', run: () => ed()?.openMissionPhases() },
+    { label: 'Map links...', run: click('linksbtn') },
+    { label: 'Factions...', run: click('factionsbtn') },
+    sep,
+    { label: 'Map settings...', run: click('mapsetbtn') },
+    { label: 'Sky & time of day...', run: () => ed()?.openSky() },
     { label: 'Classic rules', checked: () => !!ed()?.classicRules, run: () => ed()?.toggleClassicRules() },
-    { label: 'Check map', run: click('checkbtn') },
   ]],
   ['Tools', [
     { label: 'Character Creator...', run: click('charbtn') },
     { label: 'Animation Studio...', run: click('studiobtn') },
     { label: 'Weapons...', run: () => window.__weapons?.open() },
     { label: 'First-person moments...', map: true, run: () => window.__fpmoments?.open() },
-    { label: 'Import a mod...', run: () => window.__modImport?.open() },
     { label: 'Scripts...', map: true, run: () => window.__scriptsPanel?.open() },
-    { label: 'Import assets...', run: () => { window.__workspace?.show('browser'); click('bimportany')(); } },
     { label: 'AI assistant...', run: () => window.__assistant?.open() },
+    sep,
+    { label: 'Import assets...', run: () => { window.__workspace?.show('browser'); click('bimportany')(); } },
+    { label: 'Import a mod...', run: () => window.__modImport?.open() },
     sep,
     { label: 'Add a block', key: 'block', run: () => press('block') },
     { label: 'Add a hole', run: click('addhole') },
     { label: 'Fill an opening', map: true, run: () => ed()?.startCloseOpening() },
-    { label: '2D Shape Editor...', map: true, run: () => ed()?.shapeEditor?.open() },
-    { label: 'Draw wall', map: true, run: () => ed()?.startDraw('wall') },
-    { label: 'Draw road', map: true, run: () => ed()?.startDraw('road') },
-    { label: 'Draw floor', map: true, run: () => ed()?.startDraw('floor') },
-    { label: 'Draw ceiling', map: true, run: () => ed()?.startDraw('ceiling') },
-    { label: 'Draw stairs', map: true, run: () => ed()?.startDraw('stairs') },
-    { label: 'Draw roof', map: true, run: () => ed()?.startDraw('roof') },
+    { sub: 'Draw', items: [
+      { label: 'Draw wall', short: 'Wall', map: true, run: () => ed()?.startDraw('wall') },
+      { label: 'Draw road', short: 'Road', map: true, run: () => ed()?.startDraw('road') },
+      { label: 'Draw floor', short: 'Floor', map: true, run: () => ed()?.startDraw('floor') },
+      { label: 'Draw ceiling', short: 'Ceiling', map: true, run: () => ed()?.startDraw('ceiling') },
+      { label: 'Draw stairs', short: 'Stairs', map: true, run: () => ed()?.startDraw('stairs') },
+      { label: 'Draw roof', short: 'Roof', map: true, run: () => ed()?.startDraw('roof') },
+      sep,
+      { label: '2D Shape Editor...', map: true, run: () => ed()?.shapeEditor?.open() },
+    ] },
     { label: 'Add a sign', run: click('addsign') },
     { label: 'Add a cutscene camera', run: click('addcut') },
   ]],
@@ -379,25 +423,28 @@ const MENUS = [
       run: () => (key ? window.__workspace?.toggleFront(id) : window.__workspace?.toggle(id)),
     })),
     sep,
-    // every light, door or character of the map in a table, as Unity's Light Explorer (object-table.js)
-    ...TABLES.map((t) => ({ label: `${t.title} table`, map: true, checked: () => ed()?.objectTables?.shown === t.id, run: () => ed()?.objectTables?.toggle(t.id) })),
-    sep,
-    { label: 'Default layout', run: () => window.__workspace?.preset('default') },
-    { label: 'Scene layout', run: () => window.__workspace?.preset('scene') },
-    { label: 'Inspect layout', run: () => window.__workspace?.preset('inspect') },
-    // the layouts saved under a name, as Unity's Layout menu: a click puts one back (workspace.js, window-layouts.js)
-    ...Array.from({ length: MAX_LAYOUTS }, (_, i) => ({
-      get label() { return `Layout: ${window.__workspace?.layouts?.()[i] ?? ''}`; }, visible: () => !!window.__workspace?.layouts?.()[i],
-      run: () => window.__workspace?.loadLayout(window.__workspace.layouts()[i]) })),
-    { label: 'Save layout as…', run: () => saveLayoutAs() },
-    { label: 'Delete layout…', enabled: () => !!window.__workspace?.layouts?.().length, run: () => deleteLayout() },
-    { label: 'Export layouts…', enabled: () => !!window.__workspace?.layouts?.().length, run: () => exportLayouts() },
-    { label: 'Import layouts…', run: () => importLayouts() },
-    sep,
+    { sub: 'Tables', items: [
+      // every light, door or character of the map in a table, as Unity's Light Explorer (object-table.js)
+      ...TABLES.map((t) => ({ label: `${t.title} table`, map: true, checked: () => ed()?.objectTables?.shown === t.id, run: () => ed()?.objectTables?.toggle(t.id) })),
+    ] },
+    { sub: 'Layout', items: [
+      { label: 'Default layout', short: 'Default', run: () => window.__workspace?.preset('default') },
+      { label: 'Scene layout', short: 'Scene', run: () => window.__workspace?.preset('scene') },
+      { label: 'Inspect layout', short: 'Inspect', run: () => window.__workspace?.preset('inspect') },
+      // the layouts saved under a name, as Unity's Layout menu: a click puts one back (workspace.js, window-layouts.js)
+      ...Array.from({ length: MAX_LAYOUTS }, (_, i) => ({
+        get short() { return window.__workspace?.layouts?.()[i] ?? ''; }, get label() { return `Layout: ${this.short}`; }, visible: () => !!window.__workspace?.layouts?.()[i],
+        run: () => window.__workspace?.loadLayout(window.__workspace.layouts()[i]) })),
+      sep,
+      { label: 'Save layout as…', short: 'Save as…', run: () => saveLayoutAs() },
+      { label: 'Delete layout…', short: 'Delete…', enabled: () => !!window.__workspace?.layouts?.().length, run: () => deleteLayout() },
+      { label: 'Export layouts…', short: 'Export…', enabled: () => !!window.__workspace?.layouts?.().length, run: () => exportLayouts() },
+      { label: 'Import layouts…', short: 'Import…', run: () => importLayouts() },
+      sep,
+      { label: 'Reset layout', short: 'Reset', run: () => window.__workspace?.reset() },
+    ] },
     // as Unity's Maximize View: the panel under the pointer (or the 3D view) fills the editor; again, or Esc: back (app.js)
     { label: 'Maximize panel', key: 'maximize', map: true, checked: () => !!window.__workspace?.maximized, run: () => press('maximize') },
-    sep,
-    { label: 'Reset layout', run: () => window.__workspace?.reset() },
   ]],
   ['Settings', [
     { label: 'Settings...', run: () => openSettings('general') },
@@ -422,7 +469,10 @@ const MENUS = [
 // Browser and desktop menus share commands and availability. Native callbacks are
 // checked again here, so stale menu state cannot edit a closed map or a modal tool.
 const commands = new Map();
-MENUS.forEach(([title, items], mi) => items.forEach((item, ii) => {
+// a menu's rows in one line, those of a submenu with its name (group): the desktop app nests them again (native_menu.py)
+const flat = (items) => items.flatMap((it) => (it.sub ? it.items.map((x) => (x.sep ? { sep: true, group: it.sub } : Object.assign(x, { group: it.sub }))) : [it]));
+const FLAT = MENUS.map(([title, items]) => [title, flat(items)]);
+FLAT.forEach(([title, items], mi) => items.forEach((item, ii) => {
   if (!item.sep) { item.id = `m${mi}_${ii}`; commands.set(item.id, { title, item }); }
 }));
 function commandEnabled(title, it) {
@@ -460,9 +510,9 @@ function runCommand(id) {
 }
 function describeMenu() {
   const blocked = nativeModalOpen();
-  return MENUS.map(([title, items]) => ({ title, items: items.filter(it => !it.visible || it.visible()).map(it => it.sep ? { sep: true } : {
+  return FLAT.map(([title, items]) => ({ title, items: items.filter(it => !it.visible || it.visible()).map(it => ({ ...(it.sep ? { sep: true } : {
     id: it.id, label: it.label, enabled: (!blocked || alwaysOn(title, it)) && commandEnabled(title, it), checked: !!it.checked?.(), shortcut: it.key ? keyOf(it.key) : '',
-  }) }));
+  }), ...(it.group ? { group: it.group } : {}), ...(it.short ? { short: it.short } : {}) })) }));
 }
 let nativeInstalled = false, nativeInstalling = false, nativeState = '', nativeStructure = '', nativeFailures = 0;
 const menuStructure = snapshot => JSON.stringify(snapshot.map(menu => [menu.title, menu.items.map(item => item.id || null)]));
@@ -515,7 +565,7 @@ async function saveLayoutAs() {
   const ws = window.__workspace;
   const name = ws && await askName({ title: 'Save layout', label: 'Layout name', action: 'Save layout', check: (text) => ws.saveLayout(text),
     hint: 'The panels as they are now: where each one is docked, how wide, which tab is in front. Kept in this browser for every project; a name already used is replaced.' });
-  if (name) ed()?.status?.(`Layout "${name}" saved: Window > Layout: ${name} puts it back.`, 'ok');
+  if (name) ed()?.status?.(`Layout "${name}" saved: Window > Layout > ${name} puts it back.`, 'ok');
 }
 function deleteLayout() {
   const ws = window.__workspace;
@@ -529,7 +579,7 @@ function exportLayouts() {
   a.download = 'deusedix-layouts.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  ed()?.status?.('Layouts exported to deusedix-layouts.json: Window > Import layouts… on another computer takes them.', 'ok');
+  ed()?.status?.('Layouts exported to deusedix-layouts.json: Window > Layout > Import… on another computer takes them.', 'ok');
 }
 function importLayouts() {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
@@ -538,7 +588,7 @@ function importLayouts() {
     if (!file) return;
     try {
       const names = window.__workspace.importLayouts(await file.text(), file.name);
-      ed()?.status?.(`Layouts imported: ${names.join(', ')}. The Window menu lists them.`, 'ok');
+      ed()?.status?.(`Layouts imported: ${names.join(', ')}. Window > Layout lists them.`, 'ok');
     } catch (e) { ed()?.status?.(`Import layouts: ${e.message}`, 'bad'); }
   };
   input.click();
@@ -627,28 +677,70 @@ function showMenu(m) {
   openMenu = m;
   m.classList.add('open');
   $('.mb-title', m)?.setAttribute('aria-expanded', 'true');
-  const list = $('.mb-list', m);
+  fillList($('.mb-list', m), m.items, m);
+}
+// the rows of a menu, or of a submenu, as they are now
+function fillList(list, items, m) {
+  const title = m.menuTitle || $('.mb-title', m).textContent;
   list.innerHTML = '';
   let heading = '';
-  for (const it of m.items) {
+  for (const it of items) {
     if (it.visible && !it.visible()) continue;
     if (it.sep) { if (list.lastChild && !list.lastChild.classList.contains('mb-sep')) list.appendChild(Object.assign(document.createElement('div'), { className: 'mb-sep' })); continue; }
     if (it.heading) { heading = it.heading; list.appendChild(Object.assign(document.createElement('div'), { className: 'mb-head', textContent: it.heading, role: 'presentation' })); continue; }
     const b = document.createElement('button');
-    b.className = 'mb-item' + (it.checked && it.checked() ? ' checked' : '');
     b.setAttribute('role', 'menuitem');
-    b.innerHTML = `<span></span>${it.key ? `<span class="mb-key">${keyOf(it.key)}</span>` : ''}`;
-    b.firstChild.textContent = it.label;
-    b.dataset.label = it.label;
-    if (heading) b.setAttribute('aria-label', heading + ': ' + it.label);
-    const title = m.menuTitle || $('.mb-title', m).textContent;
-    if (!commandEnabled(title, it)) b.disabled = true;
-    b.onclick = () => { closeMenus(); setTimeout(it.run, 0); };
+    if (it.sub) {
+      const inside = it.items.filter((x) => !x.sep && (!x.visible || x.visible()));
+      if (!inside.length) continue;
+      const now = it.now && inside.find((x) => x.checked?.());
+      b.className = 'mb-item mb-sub';
+      b.innerHTML = '<span></span><span class="mb-key"></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m4 2 3 3-3 3"/></svg>';
+      b.firstChild.textContent = it.sub; b.children[1].textContent = now ? now.short || now.label : '';
+      b.dataset.sub = it.sub;
+      b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+      b.disabled = !inside.some((x) => commandEnabled(title, x));
+      b.onclick = () => openFly(b, it, m);
+      b.onmouseenter = () => flySoon(() => { if (!b.disabled) openFly(b, it, m); else closeFly(); });
+    } else {
+      b.className = 'mb-item' + (it.checked && it.checked() ? ' checked' : '');
+      b.innerHTML = `<span></span>${it.key ? `<span class="mb-key">${keyOf(it.key)}</span>` : ''}`;
+      b.firstChild.textContent = (list.classList.contains('mb-fly') && it.short) || it.label;
+      b.dataset.label = it.label;
+      if (heading) b.setAttribute('aria-label', heading + ': ' + it.label);
+      if (!commandEnabled(title, it)) b.disabled = true;
+      b.onclick = () => { closeMenus(); setTimeout(it.run, 0); };
+      if (!list.classList.contains('mb-fly')) b.onmouseenter = () => flySoon(closeFly);
+    }
     list.appendChild(b);
   }
   if (list.lastChild && list.lastChild.classList.contains('mb-sep')) list.lastChild.remove();
 }
+// a submenu, beside its row (flyout.js: where, and how long the pointer may rest on another row on its way to it)
+let fly = null, flyRow = null, flyTimer = 0;
+function flySoon(what) { clearTimeout(flyTimer); flyTimer = setTimeout(what, fly ? FLY_WAIT.change : FLY_WAIT.open); }
+function openFly(row, it, m) {
+  clearTimeout(flyTimer);
+  if (flyRow === row) return;
+  closeFly();
+  fly = Object.assign(document.createElement('div'), { className: 'mb-list mb-fly' });
+  fly.setAttribute('role', 'menu'); fly.setAttribute('aria-label', it.sub);
+  fly.onmouseenter = () => clearTimeout(flyTimer);
+  flyRow = row; row.classList.add('open'); row.setAttribute('aria-expanded', 'true');
+  fillList(fly, it.items, m);
+  m.appendChild(fly);
+  const own = m.getBoundingClientRect(), at = flyAt({ menu: $('.mb-list', m).getBoundingClientRect(), row: row.getBoundingClientRect(),
+    w: fly.offsetWidth, h: fly.offsetHeight, vw: innerWidth, vh: innerHeight });
+  fly.style.left = Math.round(at.left - own.left) + 'px';
+  fly.style.top = Math.round(at.top - own.top) + 'px';
+}
+function closeFly() {
+  clearTimeout(flyTimer);
+  fly?.remove(); flyRow?.classList.remove('open'); flyRow?.setAttribute('aria-expanded', 'false');
+  fly = flyRow = null;
+}
 function closeMenus(keepAlt) {
+  closeFly();
   if (openMenu) { openMenu.classList.remove('open'); $('.mb-title', openMenu)?.setAttribute('aria-expanded', 'false'); }
   openMenu = null;
   if (!keepAlt) setAlt(false);
@@ -669,10 +761,13 @@ window.addEventListener('keydown', (e) => {
     if (m) { e.preventDefault(); e.stopImmediatePropagation(); showMenu(m); const f = $('.mb-item:not(:disabled)', m); if (f) f.focus(); return; }
   }
   if (!openMenu) return;
-  const items = [...openMenu.querySelectorAll('.mb-item:not(:disabled)')], i = items.indexOf(document.activeElement);
+  const on = document.activeElement, inFly = !!fly?.contains(on);          // the arrows move in the list the focus is in
+  const items = [...(inFly ? fly : $('.mb-list', openMenu)).querySelectorAll('.mb-item:not(:disabled)')], i = items.indexOf(on);
   const menus = [...bar.querySelectorAll('.mb-menu')], mi = menus.indexOf(openMenu);
   const go = (m) => { showMenu(m); const f = $('.mb-item:not(:disabled)', m); if (f) f.focus(); };
-  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenus(); }
+  if (inFly && (e.key === 'Escape' || e.key === 'ArrowLeft')) { e.preventDefault(); e.stopImmediatePropagation(); const row = flyRow; closeFly(); row.focus(); }
+  else if (on?.classList.contains('mb-sub') && !inFly && ['ArrowRight', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); on.click(); $('.mb-item:not(:disabled)', fly)?.focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenus(); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); (items[(i + 1) % items.length] || items[0]).focus(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); (items[(i - 1 + items.length) % items.length] || items[0]).focus(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); go(menus[(mi + 1) % menus.length]); }

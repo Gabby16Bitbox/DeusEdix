@@ -27,6 +27,9 @@ const PRESETS = [['railing', 'Railing', 'Both hands on a railing: click its top'
   ['wall', 'Wall', 'The back against a wall: click the wall'], ['table', 'Table', 'Both hands on a table: click its top'],
   ['sit', 'Sit', 'Sitting on an edge (a crate, a low wall, a bench), facing the camera: click its top'],
   ['floor', 'Floor', 'Sitting on the floor, the legs ahead, facing the camera: click the floor']];
+// the game's characters face +x. (rig.front is guessed from the shoes, and a woman's feet hardly stick out: with
+// Anna Navarre it said -1, and Wall turned her to face the wall; 31 Dec 2026)
+const FRONT = 1;
 const deg = (x) => x * Math.PI / 180;
 
 const CSS = `.mp-panel { position:fixed; z-index:5; width:280px; box-sizing:border-box; padding:8px; color:var(--text);
@@ -53,7 +56,7 @@ export function createMapPose(d) {
   // ------------------------------------------------------------- the animation the panel and the handles make
   // two whole-body keys (0, and 15 a breath in), the limbs on IK keyed once (they stay where they were put)
   function rebuildKeys() {
-    const K = S.K, p = S.params, f = S.rig.front || 1;
+    const K = S.K, p = S.params, f = FRONT;
     const body = (breath) => {
       const pose = K.restPose();
       const lean = deg(p.lean) + (breath ? deg(1.2) : 0), turn = deg(p.turn), side = deg(p.side);
@@ -153,8 +156,45 @@ export function createMapPose(d) {
   }
   const toLocal = (v) => S.grp.worldToLocal(v.clone());
   const dirToLocal = (n) => toLocal(S.grp.localToWorld(new THREE.Vector3()).add(n)).normalize();
-  // a hand on a surface: the palm against it, the fingers along it away from the shoulder, the wrist back
-  function handOn(chain, hit) {
+  // how far the surface goes from the point touched, that way (model units; as far as a hand is long, no more)
+  function edgeOf(hit, dir) {
+    const H = worldH(), LONG = 0.12, n = hit.normal;
+    const under = (k) => !!hitRay(hit.point.clone().addScaledVector(dir, k * H).addScaledVector(n, 0.03 * H), n.clone().negate(), 0.06 * H);
+    let a = 0, b = 0.02;
+    while (b <= LONG && under(b)) { a = b; b += 0.02; }
+    if (b > LONG) return LONG * S.rig.H;
+    while (b - a > 0.003) { const c = (a + b) / 2; if (under(c)) a = c; else b = c; }
+    return a * S.rig.H;
+  }
+  // the hand lowered until it lies on the surface (31 Dec 2026): `thick` is only a guess from the hand's length, and
+  // a closed hand hung a palm's thickness above a railing. Its own skin is measured in the pose, where the surface
+  // is under it: from the edge behind the point touched to the one ahead
+  function settle(chain, hit, along, front, back) {
+    const s = chain[0], shape = S.K.gripsOf(S.rig, S.m)[s];
+    if (!shape) return;
+    const n = dirToLocal(hit.normal), at = toLocal(hit.point), side = along.clone().cross(n), cell = 0.008 * S.rig.H;
+    const mine = new Set(shape.idx), out = S.K.skin(S.rig, S.m, poseNow(), new Float32Array(S.out.length));
+    const P = [0, 1, 2].map(() => new THREE.Vector3()), v = new THREE.Vector3(), under = new Map();     // the lowest skin over each spot
+    for (const { idx } of S.grp.userData.anim.parts) {
+      for (let i = 0; i + 2 < idx.length; i += 3) {
+        if (!mine.has(idx[i]) || !mine.has(idx[i + 1]) || !mine.has(idx[i + 2])) continue;
+        P.forEach((q, j) => q.fromArray(out, 3 * idx[i + j]).sub(at));
+        for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) {
+          v.set(0, 0, 0).addScaledVector(P[0], a / 4).addScaledVector(P[1], b / 4).addScaledVector(P[2], (4 - a - b) / 4);
+          const u = v.dot(along);
+          if (u < -back || u > front) continue;
+          const spot = Math.round(u / cell) + ',' + Math.round(v.dot(side) / cell), h = v.dot(n);
+          if (!(under.get(spot) <= h)) under.set(spot, h);
+        }
+      }
+    }
+    if (!under.size) return;
+    const low = [...under.values()].sort((a, b) => a - b), gap = low[Math.floor(low.length * 0.5)];     // the palm rests, not the thumb's tip
+    const key = S.anim.ik[chain].keys[0];
+    setLimb(chain, new THREE.Vector3().fromArray(key.v).addScaledVector(n, -gap), new THREE.Quaternion().fromArray(key.q));
+  }
+  // a hand on a surface: the palm against it, the fingers along it away from the shoulder (or along `way`), the wrist back
+  function handOn(chain, hit, way) {
     const s = chain[0], key = S.anim.ik[chain].keys[0];
     const n = dirToLocal(hit.normal), point = toLocal(hit.point);
     S.contact[chain] = point.clone();                          // where it touches: its handle stays there
@@ -163,22 +203,27 @@ export function createMapPose(d) {
     // pointed before is only a fallback: a hanging hand's fingers point down, and what is left of that way along
     // a top is noise, so they pointed sideways, and kept it when the hand slid from the floor onto a railing)
     const W = S.K.worldOf(S.rig, poseNow()), sh = W.Jw[S.K.BI[S.K.CHAINS[chain].bones[0]]];
-    let a1 = point.clone().sub(sh);
+    let a1 = way ? dirToLocal(way) : point.clone().sub(sh);
     a1.addScaledVector(n, -a1.dot(n));
-    if (a1.lengthSq() < 0.04 * point.distanceToSquared(sh)) {      // right under the shoulder: the hand's own way
+    if (!way && a1.lengthSq() < 0.04 * point.distanceToSquared(sh)) {      // right under the shoulder: the hand's own way
       a1 = S.hand[s].along.clone().applyQuaternion(q0);
       a1.addScaledVector(n, -a1.dot(n));
     }
-    if (a1.lengthSq() < 1e-4) a1 = new THREE.Vector3(S.rig.front || 1, 0, 0).addScaledVector(n, -n.x * (S.rig.front || 1));
+    if (a1.lengthSq() < 1e-4) a1 = new THREE.Vector3(FRONT, 0, 0).addScaledVector(n, -n.x * FRONT);
     a1.normalize();
+    // something thin (a railing): the fingers go down past its edge
+    const flat = a1.clone(), front = edgeOf(hit, dirToWorld(a1)), back = edgeOf(hit, dirToWorld(a1).negate());
     const p1 = n.clone().negate();
+    const thin = front < 0.05 * S.rig.H, palmAt = S.hand[s].palmAt * (thin ? 1.25 : 1);
+    if (thin) { const tilt = new THREE.Quaternion().setFromAxisAngle(a1.clone().cross(n), -deg(16)); a1.applyQuaternion(tilt); p1.applyQuaternion(tilt); }
     const M0 = new THREE.Matrix4().makeBasis(S.hand[s].along, S.hand[s].palm, S.hand[s].along.clone().cross(S.hand[s].palm));
     const M1 = new THREE.Matrix4().makeBasis(a1, p1, a1.clone().cross(p1));
     const q = new THREE.Quaternion().setFromRotationMatrix(M1.multiply(M0.transpose()));
-    const wrist = point.addScaledVector(n, S.hand[s].thick).addScaledVector(a1, -S.hand[s].palmAt);
+    const wrist = point.addScaledVector(n, S.hand[s].thick).addScaledVector(a1, -palmAt);
     setLimb(chain, wrist, q);
     S.stuck.add(chain);                                        // it holds on: it stays there if the character moves
-    autoGrip(s, hit, dirToWorld(a1));
+    autoGrip(s, hit, dirToWorld(flat));
+    settle(chain, hit, flat, front, back);
   }
   function footOn(chain, hit) {
     const point = toLocal(hit.point), up = dirToLocal(hit.normal);
@@ -194,7 +239,7 @@ export function createMapPose(d) {
     const mid = top.clone().add(v).multiplyScalar(0.5);
     let off = S.poleOff[chain];
     if (CHAINS[chain] === 'hand') {
-      const dir = v.clone().sub(top).normalize(), f = S.rig.front || 1;
+      const dir = v.clone().sub(top).normalize(), f = FRONT;
       const out = Math.sign(S.rig.joints[S.K.BI[chain[0] + '_hand']][2]) || (chain[0] === 'l' ? 1 : -1);
       const want = new THREE.Vector3(-0.4 * f, -1, 0.6 * out);
       want.addScaledVector(dir, -want.dot(dir));
@@ -609,7 +654,7 @@ export function createMapPose(d) {
   // ------------------------------------------------------------- ready poses, put on what was clicked
   // the character turned so that its front looks along F (world, level)
   function face(F) {
-    const cur = dirToWorld(new THREE.Vector3(S.rig.front || 1, 0, 0)).setY(0).normalize();
+    const cur = dirToWorld(new THREE.Vector3(FRONT, 0, 0)).setY(0).normalize();
     const ang = Math.atan2(cur.z * F.x - cur.x * F.z, cur.dot(F));
     S.g.rotation.y += ang;
     S.g.updateMatrixWorld(true);
@@ -647,7 +692,7 @@ export function createMapPose(d) {
       face(F);
       const dist = { railing: 0.3, table: 0.3, elbows: 0.25 }[kind] * H;
       S.g.position.set(hit.point.x - F.x * dist, S.g.position.y, hit.point.z - F.z * dist);
-      p.lean = { railing: 8, table: 18, elbows: 38 }[kind];
+      p.lean = { railing: 18, table: 18, elbows: 38 }[kind];
       // never into what is held: its front face, found from outside just under the top, keeps the body away
       // (Crypt Test, 20 Oct 2026: clicked deep on an altar, the priest stood inside it)
       const probe = hit.point.clone().addScaledVector(F, -1.2 * H).add(new THREE.Vector3(0, -0.06 * H, 0));
@@ -666,7 +711,7 @@ export function createMapPose(d) {
       const drop = Math.min(0, (hit.point.y + (kind === 'floor' ? 0.06 : 0.04) * H - hips.y) / S.grp.getWorldScale(new THREE.Vector3()).x);   // never up
       S.root = [0, drop, 0];
       rebuildKeys();
-      const f = S.rig.front || 1, Hc = S.rig.H;
+      const f = FRONT, Hc = S.rig.H;
       const fk = S.St.poseAt(S.anim, 0);                     // the hands come down with the body, onto the thighs
       for (const s of ['l', 'r']) {
         const t = S.K.ikFromPose(S.rig, fk, s + '_arm'), v = new THREE.Vector3().fromArray(t.v);
@@ -682,12 +727,12 @@ export function createMapPose(d) {
       }
     }
     if (kind !== 'wall' && kind !== 'sit') {                  // the hands on the top, either side of the point clicked
-      const spread = { railing: 0.1, table: 0.09, elbows: 0.05 }[kind] * H;
-      const F = dirToWorld(new THREE.Vector3(S.rig.front || 1, 0, 0)).setY(0).normalize();
+      const spread = { railing: 0.19, table: 0.09, elbows: 0.05 }[kind] * H;
+      const F = dirToWorld(new THREE.Vector3(FRONT, 0, 0)).setY(0).normalize();
       const tops = {};
       for (const s of ['l', 'r']) tops[s] = topNear(hit.point.clone().addScaledVector(sideOf(s), spread).addScaledVector(F, kind === 'elbows' ? -0.02 * H : 0), H);
       approach(tops, F, H);
-      for (const s of ['l', 'r']) handOn(s + '_arm', tops[s]);
+      for (const s of ['l', 'r']) handOn(s + '_arm', tops[s], kind === 'railing' ? F : null);   // a railing: the fingers straight over it
       if (kind === 'elbows') { p.gripL = 0.3; p.gripR = 0.3; }            // forearms on it: the hands relaxed
     }
     rebuildKeys();

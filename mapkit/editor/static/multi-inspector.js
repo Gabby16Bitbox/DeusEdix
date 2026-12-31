@@ -57,11 +57,16 @@ export function multiRows(E, rows) {
 }
 
 // Narrow the selection (Unity's): a button for each kind of thing selected, with how many; a click keeps only those.
-// kinds: [{kind, count, label}] (multi-edit.js kindCounts); keep(kind)
+// kinds: [{kind, count, label}] (multi-edit.js kindCounts); keep(kind). Many kinds: the most numerous, the rest one click away
+const KINDS_SHOWN = 6;
 export function narrowRows(E, kinds, keep) {
-  const esc = E.escapeHtml;
+  const esc = E.escapeHtml, folded = kinds.length > KINDS_SHOWN + 1 ? kinds.length - KINDS_SHOWN : 0;
   const html = kinds.length < 2 ? '' : `<div class="row" style="flex-wrap:wrap;gap:4px" role="group" aria-label="Narrow the selection">${kinds.map((k, i) =>
-    `<button type="button" data-narrow="${i}" title="Keep only the ${k.count} ${esc(k.label)} in the selection">${esc(k.label)} <small>${k.count}</small></button>`).join('')}</div>`;
-  const wire = (root) => { for (const b of root.querySelectorAll('[data-narrow]')) b.onclick = () => keep(kinds[+b.dataset.narrow].kind); };
+    `<button type="button" data-narrow="${i}"${folded && i >= KINDS_SHOWN ? ' hidden' : ''} title="Keep only the ${k.count} ${esc(k.label)} in the selection">${esc(k.label)} <small>${k.count}</small></button>`).join('')}${folded ? `<button type="button" data-narrow-more title="Show every kind of object selected">+${folded} more</button>` : ''}</div>`;
+  const wire = (root) => {
+    for (const b of root.querySelectorAll('[data-narrow]')) b.onclick = () => keep(kinds[+b.dataset.narrow].kind);
+    const more = root.querySelector('[data-narrow-more]');
+    if (more) more.onclick = () => { for (const b of root.querySelectorAll('[data-narrow][hidden]')) b.hidden = false; more.remove(); };
+  };
   return { html, wire };
 }

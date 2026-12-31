@@ -1,4 +1,4 @@
-// The window of the object tables (Window > Lights table, Doors table, Characters table; object-table.js), as
+// The window of the object tables (Window > Tables > Lights table, Doors table, Characters table; object-table.js), as
 // Unity's Light Explorer: a window floating over the 3D view, the editor still usable around it. A
 // heading sorts (again: the other way); a cell edits the object's property, and when its row is selected every
 // selected row shown that has it (one the filter hides is left as it is; one Ctrl+Z); a click on a row selects it

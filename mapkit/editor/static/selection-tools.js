@@ -1,6 +1,6 @@
 // The selection's own logic, without the page (app.js turns the 3D view's hits into keys, s:/a:/b:/d:/n:):
 // what is under the pointer and which of it a click picks (Unity's click again on the same spot), Invert
-// selection, and the history of the selections (Edit > Previous / Next selection).
+// selection, and the history of the selections (Edit > Select > Previous / Next selection).
 
 // an object's icon or box a little behind a wall still counts as in front of it, as a plain click has it
 export const PROXY_LEAD = 4;
@@ -67,7 +67,7 @@ export function invertPick(all, taken) {
   return all.filter((x) => !out.has(x));
 }
 
-// Edit > Previous / Next selection, as Unity's: the last `limit` selections of one map (scope), as keys.
+// Edit > Select > Previous / Next selection, as Unity's: the last `limit` selections of one map (scope), as keys.
 // Nothing selected is no step: Back from it returns to the last selection. A selection whose things were
 // all deleted is skipped (live(key): is it still in the map?), and what was deleted of one is dropped.
 export function createSelectionHistory(limit = 50) {

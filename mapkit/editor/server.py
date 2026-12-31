@@ -1012,7 +1012,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     return self._send(200, data.texture_flags(log=lambda *a: None))
             if u.path == '/api/views':
-                # the UnrealEd views of the map shown (View > Wireframe, BSP cuts, Zones), from its last SDK pass
+                # the UnrealEd views of the map shown (View > View as > Wireframe, BSP cuts, Zones), from its last SDK pass
                 with LOCK:
                     return self._send(200, data.views(map_of(q['script'])))
             if u.path == '/api/links':

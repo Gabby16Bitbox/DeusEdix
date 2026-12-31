@@ -82,7 +82,7 @@ NX, NY = max(2, min(8, round(W / 512))), max(2, min(8, round(D / 512)))     # a 
 # where JC appears: the start of the map, and the arrival point "Start" (other maps: {map}#Start)
 s.actor('PlayerStart', (0, -D / 4, 48), rot=(0, 16384, 0))
 s.actor('Teleporter', (0, -D / 4, 48), name='Start', Tag='Start', bEnabled=False, rot=(0, 16384, 0))
-s.actor('DeusExLevelInfo', (0, 0, H - 48), MapName='"{map}"', MissionLocation='"{location}"', missionNumber={mission},
+s.actor('DeusExLevelInfo', (0, 0, H - 48), MapName='"{map}"', MissionLocation={location}, missionNumber={mission},
         Script={mission_script!r}, ConversationPackage={conversations!r})
 # a path node on the floor, where the build rests it (its collision height, 15, over the floor): the editor shows it
 # where the script puts it, and finds it there again when it was moved in the editor
@@ -138,6 +138,13 @@ def free_name(mission, name):
     return new
 
 
+def location_literal(location):
+    """The place name as the script's Python literal of the game's quoted text: any apostrophe or backslash
+    kept ("Hell's Kitchen" broke the build with a SyntaxError, 4 Dec 2026), double quotes and line breaks out."""
+    text = ' '.join(str(location).replace('"', '').split())
+    return repr('"%s"' % text)
+
+
 def create_empty(name, mission, size=(2048, 2048, 384), location='', textures=None, log=print, mood='normal'):
     """A map script with a room; built at once. Returns (script, map)."""
     new = free_name(mission, name)
@@ -157,7 +164,7 @@ def create_empty(name, mission, size=(2048, 2048, 384), location='', textures=No
     path.write_text(TEMPLATE.format(mood=m['label'].split(':')[0], bright=m['bright'], hue=m['hue'], sat=m['sat'], flicker=m['flicker'],
                                     flicker_type=flicker, flicker_note=FLICKER_NOTE[flicker] if m['flicker'] else '',
                                     map=new, script=script, date=time.strftime('%d %b %Y'), mission=int(mission),
-                                    mission_name=mission_name, w=w, d=d, h=h, location=str(location or new).replace('"', ''),
+                                    mission_name=mission_name, w=w, d=d, h=h, location=location_literal(location or new),
                                     mission_script=mission_script, conversations=conversations,
                                     **tex), encoding='utf-8')
     return script, new

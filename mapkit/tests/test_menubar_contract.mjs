@@ -273,20 +273,21 @@ test('a key can not go to two commands of contexts that work together', () => {
   assert.equal(give('facegrowall', 'Alt+H'), '');
   assert.equal(prefs.keys.facegrowall, 'Alt+H');
 });
-test('Edit > Slip the texture: with faces selected, by its key; a menu command ends a Texture Slip first', () => {
+test('Edit > Textures > Slip tool: with a map open (it picks the wall itself), ticked while on, by its key; a menu command ends a Texture Slip first', () => {
   const ctx = setup({id:'legacy',kind:'legacy',name:'Existing workspace'});
+  assert.equal(item(ctx,'Slip tool').enabled,false);
   ctx.editor.script = 'warehouse';
   ctx.editor.surfaceTools = { hasSelection: false };
-  assert.equal(item(ctx,'Slip the texture').enabled,false);
-  ctx.editor.surfaceTools.hasSelection = true;
-  assert.equal(item(ctx,'Slip the texture').shortcut,'shortcut:faceslip');
+  assert.equal(item(ctx,'Slip tool').enabled,true); assert.equal(item(ctx,'Slip tool').checked,false);
+  ctx.editor.slipTool = { on: true }; assert.equal(item(ctx,'Slip tool').checked,true);
+  assert.equal(item(ctx,'Slip tool').shortcut,'shortcut:faceslip');
   ctx.editor.textureSlip = { cancel: () => ctx.calls.push('cancel slip') };
-  assert.equal(ctx.api.runCommand(item(ctx,'Slip the texture').id),true);
+  assert.equal(ctx.api.runCommand(item(ctx,'Slip tool').id),true);
   assert.deepEqual(ctx.calls,['cancel slip','faceslip']);
 });
-// the Surface panel's Slip (app.js: window.__menubar.press('faceslip')) runs what Edit > Slip the texture runs: the
+// the Surface panel's Slip (app.js: window.__menubar.press('faceslip')) runs what Edit > Textures > Slip tool runs: the
 // command's own key (Y) sent to the page, whatever key the user gave it
-test("the menus' press, for the Surface panel's Slip: Edit > Slip the texture's command", () => {
+test("the menus' press, for the Surface panel's Slip: the Slip tool's command", () => {
   const k = keyLayers(), sent = [];
   k.context.prefs.keys.faceslip = 'J'; k.api.remapTables();
   Object.assign(k.context, { document: { activeElement: null, body: { dispatchEvent: (ev) => sent.push(ev) } }, openSettings() {}, setPref() {},
@@ -296,7 +297,7 @@ test("the menus' press, for the Surface panel's Slip: Edit > Slip the texture's 
     + source.slice(exported, source.indexOf("\nwindow.addEventListener('pywebviewready'", exported)), k.context);
   k.context.window.__menubar.press('faceslip');
   assert.deepEqual(sent.map((e) => [e.type, e.key, e.code, e.__deusedix]), [['keydown', 'y', 'KeyY', true]]);
-  assert.match(source, /label: 'Slip the texture', key: 'faceslip',[^\n]*run: \(\) => press\('faceslip'\) \}/);
+  assert.match(source, /label: 'Slip tool', key: 'faceslip',[^\n]*run: \(\) => press\('faceslip'\) \}/);
 });
 test('while a Texture Slip goes on the keys are its own: none turned into a command given them', () => {
   const k = keyLayers();
@@ -309,7 +310,26 @@ test('while a Texture Slip goes on the keys are its own: none turned into a comm
   k.editor.textureSlip.active = false;
   assert.deepEqual(k.press('P'), { stopped: true, sent: ['KeyH'] });
 });
-// a menu taller than the window (Edit: 51 items, some 1400 px, in a 768-px window) scrolls inside it: .mb-list as the stylesheets
+// 31 Dec 2026: Edit had 51 rows, taller than the screen. What is used all the time stays in the menu, the rest is in submenus
+// ({ sub, items }); every command is still in describeMenu's flat list, with its submenu's name (group) for the desktop app
+test('a menu holds no more rows than a glance takes, the rest in named submenus, none lost', () => {
+  const ctx = setup({id:'legacy',kind:'legacy',name:'Existing workspace'}); ctx.editor.script='warehouse';
+  const menus = ctx.api.describeMenu();
+  for (const m of menus) {
+    const rows = new Set(), seen = []; let last;
+    for (const it of m.items) {
+      if (it.group !== last && it.group) { assert.ok(!seen.includes(it.group), `${m.title} > ${it.group}: its commands one after the other`); seen.push(it.group); }
+      last = it.group;
+      if (it.group) rows.add('> ' + it.group); else if (!it.sep) rows.add(it.id);
+    }
+    assert.ok(rows.size <= 20, `${m.title}: ${rows.size} rows`);
+  }
+  const of = (label) => { const it = item(ctx,label); return it && (it.group || ''); };
+  for (const label of ['Undo','Copy','Paste','Duplicate','Delete','Find object...','Rebuild','Interactions...','Scripts...','Add a block','Hierarchy']) assert.equal(of(label),'',label);
+  assert.deepEqual(['Copy as T3D (UnrealEd)','Select all of this class','Slip tool','Edit vertices','Mirror X','Push to grid','Wireframe','Logic wires: all','Rebuild AI paths','Draw wall','Lights table','Import layouts…'].map(of),
+    ['Copy and paste special','Select','Textures','Blocks','Align and place','Grid','View as','Logic wires','Rebuild only','Draw','Tables','Layout']);
+});
+// a menu taller than the window (Edit had 51 items, some 1400 px, in a 768-px window) scrolls inside it: .mb-list as the stylesheets
 // the page loads leave it, in their order (body .mb-list over .mb-list)
 test('a menu taller than the window scrolls inside it (Edit in a 768-px window)', () => {
   const page = readFileSync(new URL('../editor/static/index.html', import.meta.url), 'utf8');

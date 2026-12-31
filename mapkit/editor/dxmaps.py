@@ -848,7 +848,7 @@ def build(map_name, log=print, options=None, watch=None):
                   0 if b.get('hole') or b.get('solid') else PF_SEMISOLID)
         geometry = lights = nav = True
         lines.append('  EDIT %s %s' % ('hole' if b.get('hole') else 'block', b.get('name')))
-    import drawn                                # walls, roads, floors and roofs drawn in the editor (Map > Draw ...)
+    import drawn                                # walls, roads, floors and roofs drawn in the editor (Tools > Draw ...)
     built, drawn_report = drawn.all_brushes(edits)
     for pkg in drawn.packages(edits):           # their textures' packages, and the blocks' (the map may not have them)
         c = 'OBJ LOAD FILE="%s.utx"' % pkg

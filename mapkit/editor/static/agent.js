@@ -318,7 +318,7 @@ const OPS = {
       .filter((x) => !t || `${x.name} ${x.package}`.toLowerCase().includes(t));
     return { count: hits.length, textures: hits.slice(0, Math.max(1, Math.min(300, limit))) };
   },
-  // a wall, road, floor, ceiling (points along it / round it), stairs or a roof (A and B), as Map > Draw makes them
+  // a wall, road, floor, ceiling (points along it / round it), stairs or a roof (A and B), as Tools > Draw makes them
   draw({ kind, points, closed = false, settings = {} }) {
     const k = needEditable(), ed = E(), defaults = DRAW_DEFAULTS[kind];
     if (!defaults) throw new Error(`kind: one of ${Object.keys(DRAW_DEFAULTS).join(', ')}.`);

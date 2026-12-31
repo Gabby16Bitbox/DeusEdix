@@ -1,4 +1,4 @@
-// Tables of the map's objects (Window > Lights table, Doors table, Characters table), as Unity's Light Explorer:
+// Tables of the map's objects (Window > Tables > Lights table, Doors table, Characters table), as Unity's Light Explorer:
 // every object of a kind in a row, its properties in columns that sort and edit in place. The logic only: what
 // each table has, the order and the filter of its rows, which rows an edit is for and the values typed for them
 // (number-expr.js: a sum, +=16 on each one's own, L(a,b) spread in the rows' order, R(a,b) at random).
@@ -12,7 +12,7 @@ import { evaluate, evaluateAll, fieldText, plainNumber } from './number-expr.js'
 // ({key, label}): enabled (in game), name, cls (its class), attitude (towards JC), relations (with the factions),
 // keyfound (whether a key with the door's Key ID is in the map). key: what the window knows it by (the prop's name).
 export const TABLES = [
-  { id: 'lights', title: 'Lights', kind: 'light', note: 'The 3D view shows a new colour at once; walls and objects are lit again by Map > Rebuild lighting.',
+  { id: 'lights', title: 'Lights', kind: 'light', note: 'The 3D view shows a new colour at once; walls and objects are lit again by Map > Rebuild only > Lighting.',
     columns: [
       { key: 'enabled', label: 'In game', title: 'Enabled in game (after Rebuild)' },
       { key: 'colour', prop: 'LightHue', colour: true, label: 'Colour', title: 'Pick the colour (sets Hue and Saturation)' },

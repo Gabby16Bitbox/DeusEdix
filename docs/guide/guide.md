@@ -335,28 +335,27 @@ The layout follows the familiar hierarchy, scene, inspector and asset browser ar
   it: **Save** and autosave (Settings > General, every 5 minutes at first) keep them. While a character is posed
   with *Pose here*, `Ctrl+Z` is the pose's own and the History panel waits.
 - **The 3D view's toolbar** (top left of the view, like Unity's): **Move**, **Rotate**, **Scale**
-  (`W` `E` `R`), **Center / Pivot** (`Z`) and **Global / Local** (`X`) for the gizmo (see *Objects*),
-  the **arrows** of the previous and next selection, **grid snap** (`G`) with its
-  **grid step** and **rotation step**, the **grid** shown in the view at the floor of the selection, the **bulb**
-  that shows or hides the icons of lights, AI paths and logic points (see *Objects*), and the **Show** menu (the
-  stacked layers: each kind of thing shown, locked and with its icons, see *Visibility, selection and game
-  activation*). Then
-  **Isolate** (`Shift+H`) and the **crossed eye** with the number of objects hidden with the eye
-  (see *Visibility, selection and game activation*), and the **camera** that pilots the selection (`Shift+P`, see
-  *The selection and the view* under *Objects*); while one is on, a flag says so
-  (*Isolated: 3 objects*, *Hidden shown: 5*, *Piloting Light*) with a button that ends it. Last, the view's
-  lighting with **Effects** (see *Lighting of the view*) and the **speaker** that plays the map's ambient sounds round
-  the camera (see *Hear the map* under *Sounds*).
+  (`W` `E` `R`), **Textures** (`Q`: click a wall, a floor or a ceiling to change its texture) and **Slip** (`Y`: drag
+  one and its texture slides, see *Faces and texture alignment*), **Center / Pivot** (`Z`) and **Global / Local**
+  (`X`) for the gizmo (see *Objects*), **grid snap** (`G`) with its **grid step** and **rotation step**, the view's
+  lighting (see *Lighting of the view*) and **Show**, a menu of what the view shows: the **icons** of lights, AI paths
+  and logic points, the **grid** at the floor of the selection, **Effects**, **Hear the map** (see *Sounds*),
+  **Isolate selection** (`Shift+H`), **Hidden objects**, **Pilot selection** (`Shift+P`), the **AI paths** and the
+  **Walkable area**, and **Kinds of objects** (each kind shown, locked and with its icons; see *Visibility, selection
+  and game activation*). While the view is isolated, shows hidden objects or pilots one, a flag says so
+  (*Isolated: 3 objects*, *Hidden shown: 5*, *Piloting Light*) with a button that ends it. The pointer over the view
+  says what a click does there: the slip sign, a pencil while you draw, a ruler while you measure, a target while you
+  aim.
 - **The axis widget** (top right of the view, like Unity's scene gizmo): click an axis end to look from
   that side, with the camera's heading under it (see *Moving around*).
 - **Panels**: drag a panel tab to the left, right or bottom edge, or into the scene to float it.
   The panel menu also offers docking and hiding. Resize by dragging its edge. **Window** shows
   hidden panels and offers Default, Scene and Inspect layouts, plus Reset layout. The layout
   is remembered on this computer. Floating panels remain inside the editor window.
-  **Saved layouts**, as Unity's Layout menu: **Window > Save layout as…** keeps the panels as they are (where each
+  **Saved layouts**, as Unity's Layout menu: **Window > Layout > Save as…** keeps the panels as they are (where each
   one is docked, how wide, which tab is in front) under a name of yours, for writing the Story, a lighting pass,
-  texture work or play-testing with the Console. Each one is then an item of the Window menu (**Layout:** and its
-  name) that puts them back at once; a name used again replaces it. Up to 10, kept in this browser for every project
+  texture work or play-testing with the Console. Each one is then an item of that
+  menu that puts them back at once; a name used again replaces it. Up to 10, kept in this browser for every project
   (they are yours, not the project's). **Delete layout…** lists them with a Delete button each; **Export layouts…**
   writes them all to `deusedix-layouts.json`, **Import layouts…** adds those of such a file (on another computer, or
   after clearing the browser), one with a name you have already replacing yours.
@@ -370,9 +369,9 @@ The layout follows the familiar hierarchy, scene, inspector and asset browser ar
 
 - The **eye** hides an object only in the scene view. Its game behaviour is unchanged.
 - The **lock** prevents accidental selection, snapping onto it and edits in the scene. You can still select its
-  Hierarchy row to inspect it or unlock it. View > Show all objects and Unlock all objects recover
+  Hierarchy row to inspect it or unlock it. View > Hidden and locked objects > Show all objects and Unlock all objects recover
   these editor-only states, which are remembered per map on this computer.
-- **Show** (the stacked layers in the 3D view's toolbar, as Unity's Layers and Gizmos menus): a row for each
+- **Kinds of objects** (in the toolbar's **Show** menu, as Unity's Layers and Gizmos menus): a row for each
   kind of thing, as the Hierarchy sorts them (Structures, Characters, Lights, Objects, Doors and elevators,
   Triggers and logic, AI paths, Blocks with the drawings, then Sounds, Cameras and cutscenes and Zones wherever
   they are: a class named for a sound or music, a camera or a cutscene, or a zone, the game's or a mod's; a character
@@ -396,18 +395,18 @@ The layout follows the familiar hierarchy, scene, inspector and asset browser ar
   sky's suns, a cutscene camera, Replace with) of a hidden or locked kind is made all the same, and the status bar
   says that its kind is hidden or locked. These states are kept per project on this computer, apart from each object's
   own eye and padlock: an object shows only when both let it, and showing a kind again never turns an object's
-  own eye back on (nor View > Show all objects a kind's). The toolbar's button is lit while a kind is off.
-- **Isolate** (`Shift+H`, the frame button of the 3D view's toolbar, or View > Isolate selection), as
+  own eye back on (nor View > Hidden and locked objects > Show all objects a kind's). The toolbar's button is lit while a kind is off.
+- **Isolate** (`Shift+H`, the toolbar's **Show** menu, or View > Isolate selection), as
   Unity's: only the selection stays in the view, with what it holds (the objects of a structure, what a
   folder holds) and the structure each selected object stands in, so a desk is seen in its room.
   Everything else is hidden until you press `Shift+H` again or **Exit** on the toolbar's flag; opening
   another map or starting Play ends it too. Objects you add meanwhile (a copy, a paste) are shown. The
   map, the eyes and Save are untouched; in the Hierarchy the rows outside the isolation are greyed.
   The map's own surfaces that are in no structure (the built blocks) stay.
-- **Show hidden** (the crossed eye of the toolbar, with how many objects the eye hides, or View > Show
-  hidden objects for now) shows them for a while without turning their eye back on: press it again
+- **Show hidden** (**Hidden objects** in the toolbar's **Show** menu, with how many the eye hides, or View > Hidden and
+  locked objects > Show hidden objects for now) shows them for a while without turning their eye back on: press it again
   (or **Hide** on its flag) and they are hidden as before. Inside an isolation the eye still hides, and
-  Show hidden reveals only what is isolated. View > Show all objects, instead, turns every eye back on.
+  Show hidden reveals only what is isolated. View > Hidden and locked objects > Show all objects, instead, turns every eye back on.
 - **Enabled in game** controls whether an actor exists in the next playable Rebuild. An unchecked
   object remains in the editor with its properties, animation and dialogue configuration intact.
   Toggle it back on and rebuild to restore it. This change supports Undo and Save; structural
@@ -456,7 +455,7 @@ Clearing the box brings the view back as it was; the
 objects themselves and their materials are not changed, and nothing of the search is saved. Opening another map (or
 closing this one) ends the search: a name of one map means nothing, or another object, in the next.
 
-**Find references** (right click an object or a moving block, or Edit > *Find references*), as Unity's *Find
+**Find references** (right click an object or a moving block, or Edit > *Select > Find references*), as Unity's *Find
 References in Scene*: the search becomes `ref:` and its name. **Find in map** in the browsers asks which objects
 use an asset: in a sound's Inspector (**Sounds**), and by right click on a model (**Models**) or on a texture's
 picture (the texture picker): the search becomes `snd=`, `mesh=` or `tex=` and the name.
@@ -537,8 +536,8 @@ Click an object to select it. Then:
 | `W` / `E` / `R` | the arrows move, rotate or scale it (also from the 3D view's toolbar); or type the numbers in the right panel |
 | `Z` / `X` | the gizmo: **Center / Pivot** (where a group turns and scales) and **Global / Local** (the map's axes or the object's own); also in the 3D view's toolbar and the Edit menu |
 | `T` | aim the selection at the point under the pointer (with `E`: `Ctrl+Shift+click`; right click > **Aim at a point…**) |
-| `Ctrl+Shift+F` (Edit > Align with view) | put the selection where the view looks from, turned the way it looks (see *The selection and the view* below) |
-| `Ctrl+Alt+F` (Edit > Move to view) | move the selection onto what the middle of the view looks at, keeping its turn |
+| `Ctrl+Shift+F` (Edit > Align and place > Align with view) | put the selection where the view looks from, turned the way it looks (see *The selection and the view* below) |
+| `Ctrl+Alt+F` (Edit > Align and place > Move to view) | move the selection onto what the middle of the view looks at, keeping its turn |
 | `End` (or the floor icon) | drop it onto whatever is below |
 | `Ctrl+D` or right click > Duplicate | duplicate the whole selection, keeping rotation, scale and spacing |
 | right click > **Replace with…** (Edit menu), or `Alt` + an item of the browser let go on an object | make the selection (or that object) another object, character or model, keeping its name, place, turn, size, Tag, Event and the rules and Story that name it (see *Replace with* below) |
@@ -547,9 +546,9 @@ Click an object to select it. Then:
 | `Ctrl+C`, `Ctrl+A`, `Up` / `Down`, `Esc` in the Console's log | the Console's own: copy the lines picked (a text selected with the mouse: that text), pick every line shown, pick the line before or after (`Shift`: one more), let them go; the map's objects are neither copied nor selected (see *Scripts and the Console*) |
 | `Ctrl+X` (Edit > Cut) | copy, then delete: one `Ctrl+Z` puts it back. What cannot be copied (a door of the map) is not deleted |
 | `Ctrl+A`, `Ctrl+I`, `Shift+D` | select all, invert the selection, deselect (Edit menu); hidden and locked things are left out |
-| `Ctrl+Shift+[` / `Ctrl+Shift+]` | the previous / next selection (`è` and `+` on an Italian keyboard), also the arrows of the 3D view's toolbar |
+| `Ctrl+Shift+[` / `Ctrl+Shift+]` | the previous / next selection (`è` and `+` on an Italian keyboard), also in Edit > Select |
 | `Ctrl+Alt+1`…`9`, `Alt+1`…`9` | keep the selection in a slot, select it again (in Face selection `Alt+1`…`9` and `Alt+0` put the recent textures on the selected faces instead) |
-| `Y` over selected faces (Edit > Slip the texture) | the Texture Slip: roll their texture with the pointer and size it with the wheel, live (see *Faces and texture alignment*) |
+| `Y` (Edit > Textures > Slip tool) | the Slip tool: drag a wall, a floor or a ceiling and its texture slides, the wheel sizes it; over selected faces the slip starts at once (see *Faces and texture alignment*) |
 | `Shift+H` | isolate the selection: only it is shown until `Shift+H` again (View > Isolate selection); `H` stays Quick help |
 | `Esc` in the Hierarchy's search | clear the search: the whole map again; `Up` / `Down` and `Tab` or `Enter` put in a token offered under the box (see *Searching the map*) |
 | `Alt`+click a folder's arrow in the Hierarchy | open or close it with every folder inside it; right click in the Hierarchy > **Expand all** / **Collapse all** for every folder (see *Folders (nests)*) |
@@ -563,7 +562,7 @@ Click an object to select it. Then:
 | `G` | grid snap on/off; its steps are in the 3D view's toolbar |
 | `Ctrl` while dragging the gizmo | grid snap the other way for as long as it is held: free with snap on, on the grid with snap off |
 | `Ctrl+[` / `Ctrl+]` | halve / double the grid step (`Ctrl+è` and `Ctrl++` on an Italian keyboard); while drawing stairs `[` and `]` stay the stairs' |
-| `Ctrl+\` (Edit > Push to grid) | put each selected thing onto the nearest grid point, one `Ctrl+Z` |
+| `Ctrl+\` (Edit > Grid > Push to grid) | put each selected thing onto the nearest grid point, one `Ctrl+Z` |
 | `V` held while moving with the gizmo | vertex snapping: the selection's corner nearest the pointer goes onto the corner of the map or of another object under the pointer (see *Snapping to corners and surfaces*); a tap of `V` is still Edit vertices |
 | `Ctrl+Shift` dragging the gizmo's middle square | surface snapping: it slides over what is under the pointer and rests on it |
 | drag a dot of the selection | a light's reach or a spotlight's cone, a sound's radius, a trigger's or a collision box's size; with `R`, one side of a block. `Alt`: both sides, `Shift`: every side by the same share, `Esc`: cancel (see *Drag handles* below) |
@@ -652,7 +651,7 @@ should be and look the way it should look, then:
   With nothing within 4000 units it goes in the air 400 units ahead.
 - **Align view to selected** (`Shift+F`, View menu) does the opposite: the view goes to the object and looks along its
   front, from a character's eyes. Select a security camera and press it to see what it watches.
-- **Pilot selection** (`Shift+P`, View menu, or the camera button of the 3D view's toolbar): the view looks through
+- **Pilot selection** (`Shift+P`, View menu, or the toolbar's **Show** menu): the view looks through
   the object and flying the view (right mouse + `W` `A` `S` `D`, the wheel, panning) takes it along, turned as you
   look. A flag *Piloting ...* says so, the gizmo is off and the object itself is not drawn (the view is inside it).
   `Shift+P` again, `Esc` (also while you fly) or the flag's **Exit** ends it: the object stays where the view took it
@@ -665,7 +664,7 @@ selection is already there); the moves of the view itself are not undone. The ke
 Keyboard shortcuts.
 
 **Center / Pivot and Global / Local** (the two buttons after Scale in the 3D view's toolbar, as Unity's;
-`Z` and `X`, or Edit > *Gizmo: Pivot* and *Gizmo: Local*). **Center**: a group's gizmo sits in the middle of
+`Z` and `X`, or Edit > *Tools > Gizmo: Pivot* and *Gizmo: Local*). **Center**: a group's gizmo sits in the middle of
 the bounds of what is selected, and turns and scales it about there. **Pivot**: it sits on the last object
 you picked (pressing `Z` names it), and the group turns about that one: pick the chairs, then their table
 last, and they turn round it. A single object always turns about its own pivot. **Global**: the handles point along the
@@ -711,14 +710,14 @@ out of that view (it could not be dragged there) and shows in the others, so the
 Top view leaves out are dragged in the Front or Side view; in the 3D view, turn the view a little. Sides facing away
 from you are dimmer.
 
-**Grid snap** (`G`, the magnet in the 3D view's toolbar, or Edit > *Grid snap*, ticked while it is on): moves go in
+**Grid snap** (`G`, the magnet in the 3D view's toolbar, or Edit > *Grid > Grid snap*, ticked while it is on): moves go in
 steps of the **grid step**
 (units: a door is 64 wide), turns in steps of the **rotation step** (degrees). Type any number in the
 two boxes, or pick one with their arrow; they are the same as Settings > Editing. In **Local**, a move
 goes that many units from where it began, along the object's own axes. As in Unity, **`Ctrl` held while
 dragging** the gizmo turns grid snap the other way for as long as it is held (a free move with snap on, a
 snapped one with it off; a block's size too), and **`Ctrl+[`** and **`Ctrl+]`** halve or double the grid step
-(Edit > *Grid step: half* and *Grid step: double*).
+(Edit > *Grid > Grid step: half* and *Grid step: double*).
 
 **The grid in the 3D view**: the grid button after the rotation step (or View > *Grid in the 3D view*) shows
 the grid on the floor, as Unity's scene grid: a cell for each grid step and a brighter line every 8 cells,
@@ -754,8 +753,8 @@ gizmo (`W`), one object or several:
 
 Each drag stays one `Ctrl+Z`. Turning and scaling are not snapped to corners or surfaces.
 
-**Icons**: the bulb in the 3D view's toolbar hides the symbols of lights, AI path points and logic
-points, to see the level as it is; the **Show** menu next to it hides the icons of one kind (the sounds, the
+**Icons**: in the toolbar's **Show** menu, *Icons* hides the symbols of lights, AI path points and logic
+points, to see the level as it is; *Kinds of objects* in the same menu hides the icons of one kind (the sounds, the
 AI paths...) and sets the **Icon size**. Hidden icons cannot be clicked or taken by a rectangle in the view:
 pick them in the Hierarchy.
 
@@ -845,9 +844,9 @@ take it out. Hidden icons, hidden and locked things are not listed.
 **Selection commands** (Edit menu): **Select all** (`Ctrl+A`) and **Invert selection** (`Ctrl+I`) work on
 what you can click in the view (hidden and locked things are left out), **Deselect** is `Shift+D` (or
 `Esc`), **Cut** (`Ctrl+X`) copies and deletes. **Previous / Next selection** (`Ctrl+Shift+[` and
-`Ctrl+Shift+]`, or the two arrows in the 3D view's toolbar) walk back and forth through the last 50
+`Ctrl+Shift+]`, or Edit > Select) walk back and forth through the last 50
 selections of the map, skipping what was deleted; after `Esc`, Previous brings the last selection back.
-**Selection slots**: `Ctrl+Alt+1` to `Ctrl+Alt+9` keep the selection (Edit > *Keep selection in slot 1*),
+**Selection slots**: `Ctrl+Alt+1` to `Ctrl+Alt+9` keep the selection (Edit > *Select > Keep selection in slot 1*),
 `Alt+1` to `Alt+9` select it again; they are kept per map on this computer, with the camera bookmarks. In Face
 selection (`Q`) `Alt+1` to `Alt+9` and `Alt+0` are the recent textures' (see *Faces and texture alignment*).
 These keys can be changed in Settings > Keyboard shortcuts, except the slots (so can `Z`, `X` and `T` of the gizmo
@@ -862,11 +861,11 @@ other way. Objects face the mirrored way and keep their up (a model cannot be dr
 pieces of the map move to their mirrored place as they are. Their animations follow them. One
 **Ctrl+Z** undoes it.
 
-**With UnrealEd**: Edit > **Copy as T3D (UnrealEd)** puts the selection on the clipboard the way
+**With UnrealEd**: Edit > **Copy and paste special > Copy as T3D (UnrealEd)** puts the selection on the clipboard the way
 UnrealEd copies actors, so *Edit > Paste* in UnrealEd puts it at the same place: blocks as brushes
 (a hole subtracts, a detail block is semisolid), what you drew as its pieces (cut by the holes, as the
 Rebuild cuts them), objects with their properties. The other way, what you copy in UnrealEd
-(*Edit > Copy*) comes in with **Ctrl+V** (or Edit > **Paste T3D (UnrealEd)**): brushes become blocks
+(*Edit > Copy*) comes in with **Ctrl+V** (or Edit > **Copy and paste special > Paste T3D (UnrealEd)**): brushes become blocks
 with corners of their own, the other actors objects, at the places they had in UnrealEd's map. A
 concave brush, a sheet, the builder brush and movers are left out and named in **Messages** (split a
 concave brush in UnrealEd first). The pieces of the map are UnrealEd's own brushes: copy them there.
@@ -919,7 +918,7 @@ What UnrealEd has for brushes and surfaces, on the editor's blocks and on the ma
   gives the block its box and shape again.
 - **Tools > 2D Shape Editor**: draw a profile (or start from a rectangle, an arch...), then
   *Extruded* or *Revolved*, solid or a hole: it becomes blocks, one convex piece each, in one nest.
-- **Edit > Clip block**: two clicks in a Top, Front or Side view draw the line that cuts the selected
+- **Edit > Blocks > Clip block**: two clicks in a Top, Front or Side view draw the line that cuts the selected
   blocks in two. **Intersect blocks** and **Deintersect blocks**: the block picked last cuts the others,
   keeping what they share with it, or what is outside it.
 - **Look** in the panel of a face (Face selection, `Q`): UnrealEd's surface properties, *Unlit*,
@@ -1109,7 +1108,7 @@ for example): there you can only change objects, not the map's geometry.
 
 ### Drawing walls, roads, floors and ceilings
 
-**Tools > Draw wall / Draw road / Draw floor / Draw ceiling** (or the same buttons in **+ Create**).
+**Tools > Draw** (or the same buttons in **+ Create**).
 Click points on the ground one after the other; `Shift` keeps the line at 45 degrees; the points snap
 to an 8-unit grid. **Enter**, a double click or a click on the first point again finishes; `Backspace`
 takes the last point away, `Esc` stops. As soon as a tool is chosen, a sliver of what it makes follows the
@@ -1132,7 +1131,7 @@ drawing: the face's own setting changes (a floor's top or its edge, a step's tre
 
 ### Stairs and roofs from A to B
 
-**Tools > Draw stairs** (or **Stairs** in **+ Create**): click where the stairs start, then where they
+**Tools > Draw > Stairs** (or **Stairs** in **+ Create**): click where the stairs start, then where they
 arrive. Click near the edge of an upper floor and the end snaps onto it. The steps share the height
 exactly, about 16 high and 32 deep as in Deus Ex, 128 wide. While drawing, `[` and `]` make them
 narrower or wider, `,` and `.` lower or higher steps.
@@ -1148,7 +1147,7 @@ In the Inspector:
 - **Look**: ready textures (concrete, metal, marble, industrial), or set the tread, riser (the front
   of each step) and side textures yourself. Every step gets its texture lined up with it.
 
-**Tools > Draw roof**: click the eave, then the ridge. **Shed** is one slope, **gable** two. When A
+**Tools > Draw > Roof**: click the eave, then the ridge. **Shed** is one slope, **gable** two. When A
 and B are on one level the slope follows **Pitch**; otherwise it goes from A's height to B's.
 
 ## Textures
@@ -1175,12 +1174,28 @@ undoes it, **Rebuild** puts it in the game. It works on built faces, not on mode
 
 ### Faces and texture alignment
 
-**Alt+click** a wall, floor or ceiling to select its face. **Shift+Alt+click** adds or removes
-faces. **Edit > Face selection** (`Q`, configurable in Settings) lets you select faces with plain
-clicks and add them with Shift. In fly mode, Q still moves down. The selected faces are highlighted
-and the right panel shows **Surface**. Selecting an object returns to its normal inspector.
+**To change the texture of a wall, a floor or a ceiling:** press **Textures** in the 3D view's toolbar (or `Q`), click
+it, and the Inspector shows its texture. `Shift+click` adds more faces. Without the button: **Alt+click** the wall, or
+right-click it > **Edit this texture**. A structure selected with a plain click offers **Edit the one clicked** too. A
+new block has no faces to click until a Rebuild: its texture is in its own Inspector. In fly mode, `Q` still moves
+down. `Q` again, or `Esc`, goes back to objects.
 
-Choose a loaded **Texture** and press **Apply**, or use **Align**:
+| In the Inspector | What it does |
+| --- | --- |
+| The picture | Opens the textures with their pictures: a click puts one on at once, another click changes it. Or type its name |
+| **Size** | How large the texture is, in %: 100 is one texture pixel a unit, 200 twice as large, 50 half. Type a number and press `Enter`, use **-** and **+**, or drag the slider. The chain keeps width and height the same; click it to set them apart |
+| **Position** U, V | Where it starts, in texture pixels, across and up. Type a number and press `Enter` |
+| **Drag it in the view** | The Texture Slip (`Y`, below): move it with the pointer, size it with the wheel |
+| **Rotate**, **Flip H**, **Flip V** | A quarter turn, mirrored left to right, mirrored top to bottom |
+| **Fit** | The whole texture once on each face: a picture, a sign, a screen |
+
+The numbers say how the texture lies now, whatever it was before; with faces that differ they say *mixed*, and a number
+typed gives it to all of them. The view shows every change at once, `Ctrl+Z` takes it back, **Rebuild** puts it in the
+game.
+
+**Select more faces** has the whole brush, every face with the same texture, and **Grow** (below). **Align, shadows,
+look** has the rest: the shadows' detail, the surface properties, **Replace everywhere** (this texture changed on every
+face of the map that has it), and **Align**:
 
 | Alignment | Result |
 | --- | --- |
@@ -1189,17 +1204,13 @@ Choose a loaded **Texture** and press **Apply**, or use **Align**:
 | One Tile U / V | Fit the width / height of one tile and preserve the texture's proportions |
 | Around a cylinder | Wrap one tile continuously around all vertical side faces of the brush; the caps stay unchanged |
 
-Cylinder sides must form one closed outline and use the same texture. **Pan U/V** adds whole
-texels to the offset. **Scale U/V** multiplies the tile size (2 is twice as large, 0.5 is half);
-a Pan of 0, 0 or a Scale of 1, 1 changes nothing and is not queued. **Slip** starts the Texture
-Slip (below). **Rotate 90°**, **Flip U** and **Flip V** change its orientation. **Select whole brush** selects all
-its visible faces; a structure's **Surfaces** section can select the faces of all its brushes.
+Cylinder sides must form one closed outline and use the same texture.
 
 Changes to the faces of your blocks, holes and drawings stay on those faces: the editor builds each of them into the
 map under its own name, so deleting, adding or reordering other blocks does not move a change to another block's
 face. Changes made before 0.1.77 move to the new names by themselves at the next Rebuild (the Log says how many).
 
-**Recent textures**, as ProBuilder's material palette: under the Texture list the panel keeps the last 10 textures
+**Recent textures**, as ProBuilder's material palette: the panel keeps the last 10 textures
 you applied to faces (with the list, the texture picker or a drag), newest first, each with its picture and its key,
 in the project. Click one, or in Face selection press `Alt+1` to `Alt+9` and `Alt+0`, to put it on the selected
 faces: one `Ctrl+Z` takes it back. A texture put from the strip keeps its place there, so its key stays the same
@@ -1207,17 +1218,20 @@ while you texture a room (floor, walls, trim, ceiling); one applied another way 
 these keys are the strip's, not the selection slots' (those work again once Face selection is off); they can be
 changed in Settings > Keyboard shortcuts (*Face selection*). While a Rebuild runs they wait for it.
 
-**Grow** (`Alt+G`, Edit > *Grow face selection*), as ProBuilder's Grow Selection, adds the faces that share an edge
+**Grow** (`Alt+G`, Edit > *Textures > Grow face selection*), as ProBuilder's Grow Selection, adds the faces that share an edge
 with the selected ones and lie in their plane (within 5°): a wall or a floor split by BSP cuts, or one that goes on
-through a doorway, is selected with a press or two before **Align**. **Grow (any angle)** (`Alt+Shift+G`) adds
+through a doorway, is selected with a press or two before **Align**. **Grow round corners** (`Alt+Shift+G`) adds
 every face next to them: the walls round a floor, the sides of a column. Each press adds one ring of faces; a piece
 of an edge is enough (BSP cuts meet at T-junctions), a corner is not. It takes the faces as the 3D view shows them:
 hidden objects are left out, a structure moved since the Rebuild counts where it is now. The keys work in Face
 selection (`Q`); the menu items and the panel's **Grow** buttons whenever faces are selected.
 
-**Texture Slip** (`Y`, Edit > *Slip the texture*, the Surface panel's **Slip**), as Premiere's slip tool: with faces
-selected (in Face selection or with `Alt+click`), point at one of them and press `Y` (pressed elsewhere, or from the
-menu or the panel, it starts when the pointer comes over one). Move the pointer: the texture rolls on the faces in
+**Texture Slip** (`Y`, Edit > *Textures > Slip tool*, **Slip** in the 3D view's toolbar, the Inspector's **Drag it in the view**), as Premiere's
+slip tool. It is a tool like Move: while it is on the pointer is the slip sign, and you drag any wall, floor or ceiling
+to slide its texture, one after another, each drag one `Ctrl+Z`; the wheel while dragging sizes it. `Shift+click` adds a
+face, so that several slip together. `Y` again, `Esc` or another tool puts it away. Quicker still, with faces selected
+(in Face selection or with `Alt+click`) point at one of them and press `Y`: the slip starts there at once, no button
+held. Move the pointer: the texture rolls on the faces in
 any direction, the texel under the pointer staying under it, on walls, floors, ceilings and slopes alike. The wheel
 makes it larger (up) or smaller round the point under the pointer: four notches double it. `Shift` is finer (an
 eighth of the pointer's way, a sixteenth of a doubling a notch), `Ctrl` snaps the pan to an eighth of the tile and
@@ -1547,7 +1561,7 @@ door flat against the wall first: across it, the hole would be as narrow as the 
 
 **Build order**: blocks are built in their order, as UnrealEd builds its brushes. A hole cuts the
 solid blocks built before it; a solid block built after a hole fills it again. A block's panel shows
-its place (*Build order*) with **To first** and **To last** (also Edit > **Order: to first / to
+its place (*Build order*) with **To first** and **To last** (also Edit > **Blocks > Order: to first / to
 last**); Rebuild applies it. Detail blocks are never cut by holes, as in UnrealEd.
 
 **A new room**: a hole the size of the room next to an existing one, then a doorway between
@@ -1578,7 +1592,7 @@ keep a look or a set-up to use again (a flickering fluorescent, a locked door ty
 - **⋮** in the Inspector (next to the eye and the padlock): **Copy properties** of the selected object,
   **Paste properties** on the selection (one object or several, of any class), **Reset properties to the
   class defaults**, **Save as preset**, **Apply preset**, **Presets...** (apply or delete the presets that
-  fit the selection). **Edit > Copy properties** and **Paste properties** do the same on the selection.
+  fit the selection). **Edit > Copy and paste special > Copy properties** and **Paste properties** do the same on the selection.
 - **Right click a section's title** (Light, Door, Sound, Behaviour, Movement, All properties...): copy,
   paste or reset that section only, or save it as a preset (*Save Light as preset*).
 - **Right click a field** (its name): **Copy value** and **Paste value** (into the same property, or one of
@@ -1606,7 +1620,7 @@ used already for that class replaces it.
 
 ### Tables of lights, doors and characters
 
-As Unity's Light Explorer: **Window > Lights table**, **Doors table** or **Characters table** opens a window
+As Unity's Light Explorer: **Window > Tables > Lights table**, **Doors table** or **Characters table** opens a window
 with every light (door, character) of the map in a row and its properties in columns, to compare and balance
 them at a glance. The window floats over the 3D view and the editor stays usable: drag its title bar to move
 it, its corner to resize it; the tabs at its top go from one table to another.
@@ -1632,7 +1646,7 @@ on each one's own value, `L(0,255)` spread down the rows in the order shown, `R(
 dialogue name stays one row's own, and is read only where the original conversations use it (as in the
 Inspector). `Esc` puts a cell back while you type, the
 arrow keys step a number. The table follows the changes made elsewhere (the Inspector, `Ctrl+Z`). The 3D view
-shows a light's new colour at once; the walls are lit again by **Map > Rebuild lighting**, and doors and
+shows a light's new colour at once; the walls are lit again by **Map > Rebuild only > Lighting**, and doors and
 characters change in the game after **Rebuild**.
 
 ## Logic (when this happens, do that)
@@ -2075,7 +2089,7 @@ in the game: attack them and they turn hostile.
 - **The Factions panel** (top bar) lists the factions of the map, how many characters each has
   (click the number to see and select them) and how they treat JC. *Change a whole faction*
   sets a relation for all its members at once, for example *Red Arrow towards JC becomes hostile*.
-- **Window > Characters table** lists every character with its faction, how it treats JC and its
+- **Window > Tables > Characters table** lists every character with its faction, how it treats JC and its
   relations: sort or filter by them, and change *Towards JC* or the faction of one or of the selected
   rows (see *Tables of lights, doors and characters*).
 - **During the mission** (after a dialogue, when a flag is set, when JC reaches a point) use the
@@ -2588,7 +2602,7 @@ open, when it starts closing, when it is shut, and over and over while it moves;
 
 ### Hear the map
 
-**Hear the map** (the speaker at the end of the 3D view's toolbar, or **View > Hear the map**), as Unity's Scene view
+**Hear the map** (in the toolbar's **Show** menu, or **View > Hear the map**), as Unity's Scene view
 audio: the map's ambient sounds play in the editor where they are, heard from the camera as you fly through the map,
 to balance their reach and loudness by ear before a Rebuild. It is off at first and kept for the next time (in the
 browser). While it is on:
@@ -2703,17 +2717,17 @@ makes that network at every **Rebuild**.
   original map that the rebuild does not make again (Battery Park's subway stairs) are kept, as long as
   both their points are still where they were and nothing has been built across them.
 
-**Navigation** (the route icon in the 3D view's toolbar, next to the icons button): the two layers of
-navigation, each shown or hidden by itself, ticked in its menu: **AI paths** (the nodes' network, **P**)
+**Navigation** (in the toolbar's **Show** menu): the two layers of navigation, each shown or hidden by itself,
+ticked in the menu: **AI paths** (the nodes' network, **P**)
 and **Walkable area** (the navigation mesh), one, the other or both; then **Test route** and **Fill AI
 paths**. The same are in the *View* and *Map* menus.
 
-**Test route** (the Navigation menu, or *View > Test a route*): click where a character starts, then
+**Test route** (the toolbar's **Show** menu, or *View > AI paths > Test a route*): click where a character starts, then
 where it must go. With the AI paths shown, the editor draws the way the game's AI would take, node to
 node, with its length; if no path node is near one of the two places it says so. With the walkable area
 alone, it draws the straight way on it. Click again for another test, **Esc** to close.
 
-**Walkable area** (the Navigation menu, or *View > Walkable area*) shows where a man can walk in the
+**Walkable area** (the Navigation menu, or *View > AI paths > Walkable area*) shows where a man can walk in the
 map: the editor makes a navigation mesh of the map's floors (with Recast, the library many games use
 for this, which comes with the editor; it takes a second or two) and colours the floor JC can reach
 from where he starts:
@@ -3306,7 +3320,7 @@ with *reappears* (a story event) or the interaction **Come back** (after a butto
 **Walk to a place** sends them on.
 
 **On the walkable area** (under *Walk / Run to a place*, in the Logic and in the Story; on by
-default for the ones you make now): the character finds the way on the walkable area (*View >
+default for the ones you make now): the character finds the way on the walkable area (*View > AI paths >
 Walkable area*), the way a man would walk, and needs no path nodes on the way. Each **Rebuild** of a
 map that uses it puts the walkable area into the map (*Walkable area for the game: N polygons* in
 Messages). In the game DeusEdix's package plans the route (the corners where it turns) and the character walks it
@@ -3629,7 +3643,7 @@ ask again saying yes. Its tools:
 | `find_objects`, `get_object`, `select_objects` | the map's objects by text, class or distance; one object's properties; select them and bring the camera there |
 | `find_classes`, `find_textures` | what can be placed (as the Objects browser lists it), the game's textures by name |
 | `place_object`, `move_object`, `set_properties`, `delete_objects` | as the Objects browser, the gizmo and the Inspector do; a block (`cls` "block") and a drawn piece's settings and textures too |
-| `draw` | a wall, road, floor or ceiling through its points, stairs or a roof from A to B, as **Map > Draw** |
+| `draw` | a wall, road, floor or ceiling through its points, stairs or a roof from A to B, as **Tools > Draw** |
 | `batch` | several of these in one call, in order, stopping at the first that fails |
 | `undo`, `redo`, `save`, `rebuild` | as **Ctrl+Z**, **Ctrl+Y**, **Save** and **Rebuild** |
 | `view` | a picture of the 3D view, from where the camera is, from a point towards another, or framing an object; without the gizmo and icons, Lit, Unlit or Shaded |

@@ -1,4 +1,4 @@
-"""Walls, roads, floors and ceilings drawn in the map editor (Tools > Draw wall / road / floor / ceiling): points
+"""Walls, roads, floors and ceilings drawn in the map editor (Tools > Draw): points
 clicked on the map, then brushes at Rebuild. edits['drawn'] = [{name, kind, pts: [[x, y], ...], z, closed,
 ...its settings}], z = the ground where the first point was clicked.
 

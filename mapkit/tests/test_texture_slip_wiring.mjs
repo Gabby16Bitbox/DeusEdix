@@ -28,12 +28,12 @@ const oneLine = (start) => between(start, '\n');
 const ends = (at) => { const line = app.slice(at, app.indexOf('\n', at)).trim(); return line.endsWith('}') ? at + line.length : app.indexOf('\n}', at) + 2; };
 const T = (a) => new THREE.Vector3(a[0], a[2], a[1]);
 
-test('Y starts it at the pointer, not with Ctrl, Alt or while typing; the shortcut helper knows it', () => {
+test('Y is the Slip tool\'s, told where the pointer is, not with Ctrl, Alt or while typing; the shortcut helper knows it and the slip', () => {
   const done = [], hoverAt = { clientX: 30, clientY: 40 };
   const c = vm.createContext({ script: 'fixture', mapName: 'fixture', gameView: null, projectHub: null, textureTransfer: null, propertySlider: null,
     inspectorDrag: null, cancelNumberScrub: null, buildJob: null, placing: null, cam: { look: false, keys: {} }, document: { querySelector: () => null }, slotOfDigit,
     waitsForBuild, browserKey, PRESSABLE, status: (text) => done.push('status ' + text), hoverAt,
-    textureSlip: { start: (at) => done.push(['slip', at]), active: false }, redoStep: () => done.push('redo'),
+    slipTool: { key: (at) => done.push(['slip', at]) }, redoStep: () => done.push('redo'),
     surfaceTools: { mode: true, applyRecent() {}, grow() {} },
     window: { addEventListener: (type, fn) => { if (type === 'keydown') c.keydown = fn; },
       __menubar: { comboOf: (e) => (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + e.code.replace(/^Key/, '') } } });
@@ -53,11 +53,11 @@ test('Y starts it at the pointer, not with Ctrl, Alt or while typing; the shortc
   assert.match(press()[0], /^status Rebuilding fixture/);
   // the shortcut helper's mode
   const s = vm.createContext({ script: 'x', gameView: null, projectHub: null, cam: { look: false }, pilot: null, aimPicking: false, placing: null,
-    vertexEdit: null, measure: null, surfaceTools: { mode: true }, window: {}, selected: null, tc: { mode: 'translate' }, textureSlip: { active: true } });
+    vertexEdit: null, measure: null, surfaceTools: { mode: true }, window: {}, selected: null, tc: { mode: 'translate' }, textureSlip: { active: true }, slipTool: { on: true } });
   vm.runInContext(body('shortcutState'), s);
-  assert.equal(s.shortcutState().slip, true);
-  s.textureSlip = null;
-  assert.equal(s.shortcutState().slip, false);
+  assert.deepEqual([s.shortcutState().slip, s.shortcutState().slipTool], [true, true]);
+  s.textureSlip = s.slipTool = null;
+  assert.deepEqual([s.shortcutState().slip, s.shortcutState().slipTool], [false, false]);
 });
 
 test('a change, Undo or Redo, Save, a map opened or closed: a Texture Slip ends first', async () => {
@@ -280,9 +280,10 @@ test('why it cannot start now: no map, a Rebuild, the game, a cutscene panel, no
   // tests them); here a marker of what it was asked for, which slipWaits gives back as it is
   const c = vm.createContext({ script: 'x', mapLoading: false, buildJob: null, gameView: null, window: { __cutscene: { isOpen: () => false } },
     surfaceTools: { mode: false, hasSelection: true, noFaces: (what) => { asked.push(what); return `noFaces(${what})`; } } });
-  vm.runInContext(body('slipWaits') + '\n' + body('rebuildWaits'), c);
+  vm.runInContext(body('slipBlocked') + '\n' + oneLine('function slipWaits()') + '\n' + body('rebuildWaits'), c);
   assert.equal(c.slipWaits(), '');
   c.surfaceTools.hasSelection = false;                                // in object selection, none selected
+  assert.equal(c.slipBlocked(), '');                                  // all the Slip tool asks: its press selects the face
   assert.equal(c.slipWaits(), 'noFaces(faces)');
   c.surfaceTools.mode = true;                                         // in Face selection, none selected yet: the same words' maker
   assert.equal(c.slipWaits(), 'noFaces(faces)');
@@ -306,7 +307,7 @@ test('what the page gives the Texture Slip (the queue as it is now) and the Surf
     slipWaits() {}, builtFrame() {}, slipTarget() {}, surfaceTexturePreview: {}, ROW_LIMIT: 4096, edits: {}, textureSlip: null,
     pushUndo() {}, setDirty() {}, log() {}, escapeHtml: String, canEditFace() {}, recentTextures() {}, keepRecentTexture() {} });
   vm.runInContext([between('const surfaceTools = createSurfaceTools({', '\nfunction textureInfoFor('),
-    between('textureSlip = createTextureSlip({', '\ntextureTransfer = ')].join('\n'), c);
+    between('textureSlip = createTextureSlip({', '\n// the Slip tool (texture-slip-tool.js')].join('\n'), c);
   assert.deepEqual([...given.slip.queued()], []);                       // none queued
   c.edits = { surfaces: [{ op: 'pan', args: [4, 0], targets: [{ brush: 'Brush1', poly: 0 }] }] };
   assert.equal(given.slip.queued(), c.edits.surfaces);                  // the rows as they are now, not a copy

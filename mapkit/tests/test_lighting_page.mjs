@@ -183,9 +183,9 @@ test('liveLight: a lamp\'s colour and brightness as Rebuild writes them, All pro
 test('the Properties\' colour rows read the Properties\' own values, the lamp\'s preview All properties\' (liveLight\'s read)', () => {
   const edits = { props: { Light1: { LightHue: '40' } }, rawprops: { Light1: { LightHue: '200', LightBrightness: '0' } } };
   const a = { name: 'Light1', cls: 'Light', kind: 'light', props: { LightBrightness: '64' }, light: {} }, lamp = { userData: { kind: 'light', actor: a } };
-  const swatch = { value: '' }, hint = { textContent: '' };
+  const swatch = { value: '' };
   const c = vm.createContext({ edits, baseOf, fieldOf: () => null, propertySlider: null, lightHex: (l) => `hue ${l.hue}`,
-    $: (sel) => ({ '#details [data-light-color]': swatch, '#details [data-light-hint]': hint })[sel] || null,
+    $: (sel) => ({ '#details [data-light-color]': swatch })[sel] || null,
     updateScriptTagField() {}, refreshLight() {}, showSoundRange() {}, refreshLampNotes() {},
     // propRows' (the Inspector of several objects): a lamp's colour field, shown as the Properties store it
     propRow: () => ({ row: 'int' }), INSPECTOR_LABELS: {}, propShown: (kind, v) => v, propValue: (x, f) => c.actorProp(x, f.prop) ?? f.default[0] });
@@ -193,7 +193,7 @@ test('the Properties\' colour rows read the Properties\' own values, the lamp\'s
   assert.deepEqual([c.liveLight(a).hue, c.liveLight(a).b], [200, 0]);                               // the lamp's preview
   assert.deepEqual([c.liveLight(a, c.actorProp).hue, c.liveLight(a, c.actorProp).b], [40, 64]);     // the Properties'
   c.previewPropertySlider(lamp);
-  assert.deepEqual([swatch.value, hint.textContent], ['hue 40', 'brightness 64, radius 64']);
+  assert.equal(swatch.value, 'hue 40');
   c.propertySlider = { a, key: 'LightHue', value: '20' };                                           // the Hue slider dragged
   c.previewPropertySlider(lamp);
   assert.equal(swatch.value, 'hue 20');

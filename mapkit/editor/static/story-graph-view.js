@@ -357,14 +357,25 @@ export function createGraphView({ host, dialogue: d, layout, speaker, speakers, 
     return s && s.type === 'line' ? (s.who === 'jc' ? 'npc' : 'jc') : 'npc';
   }
   function focusText() { requestAnimationFrame(() => side.querySelector('textarea, input[type=text]')?.focus()); }
-  // a node put in the way of the step it now leads to: that one goes on to the right of it, and so on
+  // a node put in the way of the step it now leads to: that one goes on to the right of it, with all that follows it
+  // (a step further left, reached by a jump back, stays)
   function makeRoom(id) {
-    const n = graph.nodes.find((x) => x.id === id), next = n && n.outs.find((o) => o.port === 'next')?.to;
-    if (!next || next === END || !drawn.has(next) && !layout[next]) return;
+    const outsOf = (k) => graph.nodes.find((x) => x.id === k)?.outs || [];
+    const placed = (k) => k && k !== END && (drawn.has(k) || layout[k]);
+    const next = outsOf(id).find((o) => o.port === 'next')?.to;
+    if (!placed(next)) return;
     const p = layout[id], q = placeOf(next), w = sizeOf(id)[0];
     if (!p || q[0] >= p[0] + w + 20 || q[0] < p[0] - 40 || Math.abs(q[1] - p[1]) > 90) return;
-    layout[next] = [p[0] + w + GAP_X, q[1]];
-    makeRoom(next);
+    const by = p[0] + w + GAP_X - q[0], seen = new Set([id]), walk = [next];
+    while (walk.length) {
+      const k = walk.pop();
+      if (seen.has(k) || !placed(k)) continue;
+      seen.add(k);
+      const at = placeOf(k);
+      if (at[0] < q[0]) continue;
+      layout[k] = [Math.round(at[0] + by), at[1]];
+      walk.push(...outsOf(k).map((o) => o.to));
+    }
   }
   function removeSteps(ids) {
     const list = (ids || []).filter((id) => id !== START && stepOf(id));

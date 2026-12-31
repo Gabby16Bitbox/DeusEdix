@@ -1,5 +1,5 @@
 // Texture Slip in the 3D view, as Premiere's slip tool (texture-slip.js does the sums, surface-texture-preview.js draws
-// it): with faces selected, Y over one of them starts it (Edit > Slip the texture, or Y away from them: it starts when
+// it): with faces selected, Y over one of them starts it (the Slip tool, texture-slip-tool.js, starts it by a drag; else when
 // the pointer comes over one). Moving the pointer rolls their texture in any direction, the texel under the pointer
 // staying under it; the wheel makes it larger (up) or smaller round that point; Shift is finer, Ctrl snaps, the arrows
 // nudge it a texel the way they point, P gives every face one pan (offered when each its own would take too many
@@ -102,15 +102,17 @@ export function createTextureSlip(api) {
     draw();
     return true;
   }
-  // Y, or Edit > Slip the texture: at the face under the pointer (at: the pointer's last event over the view, or none),
-  // else once the pointer comes over one of the selected faces. Whether it started or waits.
-  function start(at) {
+  // Y, or the Slip tool: at the face under the pointer (at: the pointer's last event over the view, or none),
+  // else once the pointer comes over one of the selected faces. Whether it started or waits. drag: the left button is down
+  // on the face already (the Slip tool's press, texture-slip-tool.js): letting go keeps the slip.
+  function start(at, { drag = false } = {}) {
     if (s || armed) return true;
     const why = api.can();
     if (why) { api.status(why, 'warn'); return false; }
     listen(true);
     armed = true;
     if (!at || !begin(at)) api.status('Texture Slip: point at one of the selected faces (Esc cancels).');
+    if (s && drag) pressed = true;
     return !!s || armed;
   }
 
@@ -256,5 +258,6 @@ export function createTextureSlip(api) {
   }
   // held: what the slips kept know of the map as it is now (its exact mappings among it), which the page's Undo history
   // keeps with the edits of each step (history-names.js page)
-  return { start, cancel, forget, hold, get held() { return slips; }, get active() { return !!s || armed; } };
+  // waiting: for the pointer to come over a selected face (the pointer's look says so: view-cursors.js)
+  return { start, cancel, forget, hold, get held() { return slips; }, get active() { return !!s || armed; }, get waiting() { return armed; } };
 }

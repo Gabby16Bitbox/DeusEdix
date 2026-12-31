@@ -76,12 +76,14 @@ test('the mode: the most particular first', () => {
   assert.equal(at({ faces: true }), 'faces');
   assert.equal(at({ slip: true, faces: true, selected: true, tool: 'translate' }), 'slip');   // a Texture Slip going on
   assert.equal(at({ slip: true, fly: true }), 'fly');
+  assert.equal(at({ slipTool: true, faces: true, selected: true }), 'sliptool');
+  assert.equal(at({ slipTool: true, slip: true }), 'slip');
   assert.equal(at({ aim: true, selected: true, tool: 'rotate' }), 'aim');
   assert.equal(at({ pilot: true, selected: true }), 'pilot');
   assert.equal(at({ cutscene: true, selected: true, tool: 'translate' }), 'cutscene');
   assert.equal(at({ cutscene: true, place: 'object' }), 'place');
   for (const mode of MODES) assert.ok(['select', 'move', 'rotate', 'scale', 'draw', 'stairs', 'roof', 'place', 'block', 'route', 'vertices',
-    'measure', 'faces', 'slip', 'aim', 'pilot', 'fly', 'cutscene'].includes(mode.id), mode.id);
+    'measure', 'faces', 'slip', 'sliptool', 'aim', 'pilot', 'fly', 'cutscene'].includes(mode.id), mode.id);
 });
 
 test('modifiers and keys as comboOf writes them', () => {
@@ -117,18 +119,20 @@ test('the strip of a mode: its own keys, the commands with the user\'s keys', ()
 
 test('Face selection\'s Slip, and the Texture Slip\'s own keys, nothing else while it goes on', () => {
   assert.ok(shown(stripFor('faces', '', keymap)).includes('Y Slip'));
-  assert.equal(stripFor('faces', '', keymap).items.find((i) => i.action === 'faceslip').does, 'Slip the texture (move: roll it, wheel: size it)');
+  assert.equal(stripFor('faces', '', keymap).items.find((i) => i.action === 'faceslip').does, 'Slip tool: drag a wall and its texture slides');
   assert.deepEqual(shown(stripFor('slip', '', keymap)), ['Move Roll it', 'Wheel Larger / smaller', 'Arrows Nudge', 'P One pan for all',
     'click / Enter Keep it', 'Esc / right-click Cancel']);
   assert.deepEqual(shown(stripFor('slip', 'Shift', keymap)), ['Shift Finer']);
   assert.deepEqual(shown(stripFor('slip', 'Ctrl', keymap)), ['Ctrl Snap']);            // no Ctrl+Z, Ctrl+S...: they cancel it
   assert.deepEqual(shown(stripFor('slip', 'Alt', keymap)), shown(stripFor('slip', '', keymap)));
+  // the Slip tool on, no slip going on yet: how to slide a texture, how to leave it
+  assert.deepEqual(shown(stripFor('sliptool', '', keymap)).slice(0, 3), ['drag Slide the texture', 'Y End', 'Esc End']);
   // Settings gave the Slip another key: the strip says so; P, the arrows and Enter are the slip's while it goes on
   assert.ok(shown(stripFor('faces', '', keymapWith({ faceslip: 'J' }))).includes('J Slip'));
   const p = findKey('P', keymap);
   assert.ok(p.some((x) => x.where.includes('Texture Slip') && /^Every face the pan/.test(x.does)));
   assert.ok(p.some((x) => x.action === 'paths'));
-  assert.deepEqual(findKey('Y', keymap).map((x) => [x.action, x.where]), [['faceslip', ['In the 3D view']]]);
+  assert.deepEqual(findKey('Y', keymap).map((x) => [x.action, x.where]), [['faceslip', ['In the 3D view']], ['', ['Slip tool']]]);   // Y ends it too
 });
 
 test('Shift, Ctrl or Alt held: what they do now in that mode', () => {

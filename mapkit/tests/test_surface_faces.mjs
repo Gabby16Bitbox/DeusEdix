@@ -30,7 +30,7 @@ function mesh(polys) {
 }
 // a floor (0) cut in two, the floor beyond it (1), a wall on its edge (2); in another mesh a floor beside it (3); panel:
 // the Surface panel drawn (see panelPage), keyOf and slip as the page gives them
-function setup({ canEditFace, panel = false, keyOf, slip } = {}) {
+function setup({ canEditFace, panel = false, keyOf, slip, mappingOf, openPicker, refOf = null, arriving = () => false } = {}) {
   const scene = new THREE.Scene(), room = mesh([[0, square(0, 0, 128, 256)], [0, square(128, 0, 256, 256)], [1, square(256, 0, 512, 256)],
     [2, [[0, 0, 0], [0, 0, 128], [256, 0, 128], [256, 0, 0]]]]), side = mesh([[3, square(0, 256, 256, 512)]]);
   scene.add(room, side);
@@ -39,7 +39,7 @@ function setup({ canEditFace, panel = false, keyOf, slip } = {}) {
   let list = [];
   const tools = createSurfaceTools({ THREE, getEdits: () => edits, pushUndo: (label) => steps.push(label), setDirty() {}, deselect() {},
     status: (text, kind) => said.push([text, kind]), log: (line) => logged.push(line), escapeHtml: (s) => String(s), textures: () => [],
-    canShowPanel: () => panel, canEditFace, onChange: (op) => changed.push(op), keyOf, slip,
+    canShowPanel: () => panel, canEditFace, onChange: (op) => changed.push(op), keyOf, slip, mappingOf, openPicker, arriving, ...(refOf ? { refOf } : {}),
     recent: { list: () => list, add: (ref) => { list = withRecent(list, ref); } } });
   tools.load(faces, [room, side]);
   // the triangle of each face: what a click on it hits
@@ -164,9 +164,9 @@ test('the panel\'s operations: refused in surfaces.py\'s words with false, a Pan
   }
   // a Pan of 0, 0 and a Scale of 1, 1 change nothing: not a row taking room in the map's queue
   assert.equal(s.tools.queue('pan', [0, 0], [A]), false);
-  assert.deepEqual(s.said.at(-1), ['Nothing to pan: type the texels in Pan U or Pan V first.', 'warn']);
+  assert.deepEqual(s.said.at(-1), ['Nothing to move: the texture is already there.', 'warn']);
   assert.equal(s.tools.queue('scale', [1, 1], [A]), false);
-  assert.deepEqual(s.said.at(-1), ['Nothing to scale: type a factor other than 1 in Scale U or Scale V first.', 'warn']);
+  assert.deepEqual(s.said.at(-1), ['Nothing to resize: the texture has that size already.', 'warn']);
   assert.equal(s.tools.queue('pan', [3, 0], []), false);                         // no faces
   assert.deepEqual([s.steps, s.edits.surfaces], [[], undefined]);
   // one of the two is enough
@@ -181,19 +181,149 @@ function panelPage() {
   const element = (id) => { if (!byId.has(id)) byId.set(id, { id, value: '', hidden: false }); return byId.get(id); };
   return { details, element, document: { querySelector: (sel) => (sel === '#details' ? details : { scrollTop: 0 }), getElementById: element } };
 }
-test('the panel\'s Slip, with its key, starts the Texture Slip as Edit > Slip the texture does', () => {
+test('the panel\'s Slip, with its key, turns the Slip tool on, and says how it works', () => {
   const page = panelPage(), before = globalThis.document, started = [];
   let key = 'Y';
   globalThis.document = page.document;
   try {
     const s = setup({ panel: true, keyOf: (id) => (id === 'faceslip' ? key : ''), slip: () => started.push('slip') });
     s.tools.pick(s.hit(0), false);
-    assert.match(page.details.innerHTML, /<button id="sf-slip" title="[^"]*Edit &gt; Slip the texture\)">Slip \(Y\)<\/button>/);
+    assert.match(page.details.innerHTML, /<button id="sf-slip" [^>]*title="The Slip tool: drag a wall[^"]*">Drag it in the view \(Y\)<\/button>/);
     page.element('sf-slip').onclick();
     assert.deepEqual(started, ['slip']);
     key = 'J';                                                                   // Settings > Keyboard shortcuts gave it J
     s.tools.panel();
-    assert.match(page.details.innerHTML, />Slip \(J\)<\/button>/);
+    assert.match(page.details.innerHTML, />Drag it in the view \(J\)<\/button>/);
+  } finally { globalThis.document = before; }
+});
+
+// Size and Position say how the texture lies: a number typed is what it is then, whatever it was, on every face
+test('the panel\'s Size and Position: what is typed is what the texture has, Enter or leaving the field applies it, one undo step', () => {
+  const page = panelPage(), before = globalThis.document;
+  globalThis.document = page.document;
+  try {
+    // the faces' mappings with their queued rows, as the preview gives them: face 0 at 100%, face 1 at 200%, 2 not known
+    const built = [{ u: [1, 0, 0], v: [0, 1, 0], pan: [5, 0] }, { u: [0.5, 0, 0], v: [0, 0.5, 0], pan: [0, 0] }];
+    const s = setup({ panel: true, mappingOf: (id) => {
+      if (!built[id]) return null;
+      const m = { u: [...built[id].u], v: [...built[id].v], pan: [...built[id].pan] };
+      for (const r of s.edits.surfaces || []) if (r.targets.some((t) => t.brush === 'Brush' + id)) {
+        if (r.op === 'scale') { m.u = m.u.map((x) => x / r.args[0]); m.v = m.v.map((x) => x / r.args[1]); }
+        if (r.op === 'pan') m.pan = m.pan.map((x, i) => x + r.args[i]);
+      }
+      return m;
+    } });
+    const el = page.element, html = () => page.details.innerHTML, shown = (id) => new RegExp(`id="${id}"[^>]* value="([^"]*)"`).exec(html())?.[1];
+    const typed = (id, value) => { el(id).value = value; el(id).onkeydown({ key: 'Enter', preventDefault() {} }); };
+    // the stand-in page keeps an element by its id: its value is the one the panel wrote
+    const draw = () => { for (const id of ['sf-size', 'sf-size-u', 'sf-size-v', 'sf-pan-u', 'sf-pan-v']) el(id).value = shown(id) ?? ''; s.tools.panel(); };
+    s.tools.pick(s.hit(0), false); draw();
+    assert.deepEqual([shown('sf-size'), shown('sf-pan-u'), shown('sf-pan-v')], ['100', '5', '0']);
+    typed('sf-size', '200'); draw();
+    assert.deepEqual([shown('sf-size'), s.edits.surfaces.map((r) => [r.op, r.args])], ['200', [['scale', [2, 2]]]]);
+    typed('sf-size', '200'); assert.equal(s.steps.length, 1);                     // the same number: nothing
+    typed('sf-size', '50'); draw();
+    assert.deepEqual([shown('sf-size'), s.edits.surfaces.map((r) => [r.op, r.args])], ['50', [['scale', [0.5, 0.5]]]]);     // folded
+    typed('sf-pan-u', '12'); draw();
+    assert.deepEqual([shown('sf-pan-u'), s.edits.surfaces.at(-1)], ['12', { op: 'pan', args: [7, 0], targets: [{ brush: 'Brush0', poly: 0 }] }]);
+    assert.deepEqual(s.steps, ['Scale the texture', 'Scale the texture', 'Pan the texture']);
+    // two faces of different sizes: mixed, and the number typed gives both that size
+    s.edits.surfaces = [];
+    s.tools.pick(s.hit(0), false); s.tools.pick(s.hit(1), true); draw();
+    assert.deepEqual([shown('sf-size'), shown('sf-pan-u')], ['', '']);
+    assert.match(html(), /placeholder="mixed"/);
+    typed('sf-size', '100'); draw();
+    assert.deepEqual([shown('sf-size'), s.edits.surfaces.map((r) => [r.op, r.args, r.targets.map((t) => t.brush)])], ['100', [['scale', [0.5, 0.5], ['Brush1']]]]);
+    el('sf-larger').onclick(); draw(); assert.equal(shown('sf-size'), '125');
+    el('sf-smaller').onclick(); draw(); assert.equal(shown('sf-size'), '100');
+    // width and height apart, then together again: the height takes the width
+    el('sf-apart').onclick(); draw();
+    typed('sf-size-v', '300'); draw();
+    assert.deepEqual([shown('sf-size-u'), shown('sf-size-v'), shown('sf-size')], ['100', '300', undefined]);
+    el('sf-apart').onclick(); draw(); assert.equal(shown('sf-size'), '100');
+    // a face whose mapping is not known: 100% is as it was built
+    s.edits.surfaces = [];
+    s.tools.pick(s.hit(2), false); draw(); assert.equal(shown('sf-size'), '100');
+    typed('sf-size', '150'); draw();
+    assert.deepEqual([shown('sf-size'), s.edits.surfaces.at(-1).args], ['150', [1.5, 1.5]]);
+  } finally { globalThis.document = before; }
+});
+
+test('Size\'s slider: the faces follow it, one undo step for the whole drag', () => {
+  const page = panelPage(), before = globalThis.document;
+  globalThis.document = page.document;
+  try {
+    const s = setup({ panel: true }), slider = page.element('sf-size-slider');
+    s.tools.pick(s.hit(0), false);
+    for (const v of [0.2, 0.7, 1, 2]) { slider.value = String(v); slider.oninput(); }
+    assert.equal(page.element('sf-size').value, 400);
+    assert.deepEqual([s.steps, s.edits.surfaces.map((r) => r.args)], [['Scale the texture'], [[4, 4]]]);
+    slider.value = '1'; slider.oninput(); slider.onchange();
+    assert.deepEqual([s.steps.length, s.edits.surfaces.map((r) => r.args)], [1, [[2, 2]]]);
+    slider.value = '0'; slider.oninput(); slider.onchange();                     // another drag: another step
+    assert.deepEqual([s.steps.length, s.edits.surfaces], [2, []]);
+    assert.match(s.logged.at(-1), /^Texture size: 100% on 1 face\. Rebuild/);
+    const locked = setup({ panel: true, canEditFace: () => false });
+    locked.tools.pick(locked.hit(0), false); slider.value = '1'; slider.oninput();
+    assert.deepEqual([locked.steps, locked.edits.surfaces], [[], undefined]);
+  } finally { globalThis.document = before; }
+});
+
+test('the panel\'s texture goes on at once: the ones tried in the picker take each other\'s place; everywhere, on the faces that had it', () => {
+  const page = panelPage(), before = globalThis.document, opened = [];
+  globalThis.document = page.document;
+  try {
+    const s = setup({ panel: true, openPicker: (input) => opened.push(input.id) }), field = page.element('sf-texture');
+    const put = (ref, id = 'sf-texture') => { page.element(id).value = ref; page.element(id).onchange(); };
+    const queued = () => s.edits.surfaces.map((r) => [r.args[0], r.targets.length]);
+    s.tools.pick(s.hit(0), false);
+    put('Old'); assert.equal(s.edits.surfaces, undefined);                        // what it has, by its short name: nothing
+    put('Pkg.A'); put('Pkg.B'); put('Pkg.C');
+    assert.deepEqual([queued(), s.steps.length], [[['Pkg.C', 1]], 3]);             // one row, each try undone on its own
+    s.tools.queue('rotate'); put('Pkg.D');                                         // something else since: a row of its own
+    assert.deepEqual(s.edits.surfaces.map((r) => r.args[0]), ['Pkg.C', undefined, 'Pkg.D']);
+    s.tools.pick(s.hit(1), false);
+    page.element('sf-replace').onclick();
+    assert.deepEqual(opened, ['sf-replace-with']);
+    put('Pkg.X', 'sf-replace-with'); put('Pkg.Y', 'sf-replace-with');
+    assert.deepEqual(queued().at(-1), ['Pkg.Y', 3]);                               // faces 1, 2, 3: not 0, which has Pkg.D
+    assert.equal(s.edits.surfaces.length, 4);
+    void field;
+  } finally { globalThis.document = before; }
+});
+
+test('a typed texture no package has is refused, said, and the field goes back: the Rebuild would stop on it', async () => {
+  const page = panelPage(), before = globalThis.document, asked = [];
+  globalThis.document = page.document;
+  try {
+    let later = null;
+    const known = { brick: 'Pkg.Walls.Brick', 'pkg.walls.brick': 'Pkg.Walls.Brick' };
+    const s = setup({ panel: true, refOf: (name) => { asked.push(name); return later ? later(name) : known[name.toLowerCase()] ?? null; } });
+    const put = (ref) => { page.element('sf-texture').value = ref; page.element('sf-texture').onchange(); };
+    s.tools.pick(s.hit(0), false);
+    put('Nowhere'); put('Pkg.Walls.Nowhere');
+    assert.equal(s.edits.surfaces, undefined);
+    assert.match(s.said.at(-1)[0], /^No texture is called Pkg\.Walls\.Nowhere: click the picture/);
+    put('brick');
+    assert.deepEqual(s.edits.surfaces.map((r) => r.args[0]), ['Pkg.Walls.Brick']);  // its whole name, whatever was typed
+    later = async (name) => known[name.toLowerCase()] ?? null;                      // the game's list still being read
+    s.tools.pick(s.hit(1), false); put('nothing'); await null; await null; await null;
+    assert.equal(s.edits.surfaces.length, 1);
+    put('BRICK'); await null; await null; await null;
+    assert.equal(s.edits.surfaces.at(-1).args[0], 'Pkg.Walls.Brick');
+    assert.deepEqual(asked, ['Nowhere', 'Pkg.Walls.Nowhere', 'brick', 'nothing', 'BRICK']);
+  } finally { globalThis.document = before; }
+});
+
+test('while a texture is read from the game the panel says so; its picture come, the last line and the recent ones only', () => {
+  const page = panelPage(), before = globalThis.document; let coming = true;
+  globalThis.document = page.document;
+  try {
+    const s = setup({ panel: true, arriving: (ref) => coming && ref === 'Pkg.New' });
+    s.tools.pick(s.hit(0), false); page.element('sf-texture').value = 'Pkg.New'; page.element('sf-texture').onchange();
+    assert.match(page.details.innerHTML, /Reading the texture from the game/);
+    coming = false; s.tools.pictureCame();
+    assert.match(page.element('sf-note').innerHTML, /^1 change here\. The view shows changes at once/);
   } finally { globalThis.document = before; }
 });
 

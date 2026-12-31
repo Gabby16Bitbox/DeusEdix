@@ -525,7 +525,10 @@ def export_textures(session, textures, folder, log=print):
     if files is None:
         bmp_dir.mkdir(exist_ok=True)
     (folder / 'tex').mkdir(parents=True, exist_ok=True)
-    cmds = [r'OBJ EXPORT TYPE=Texture NAME=%s FILE="..\Output\tex\%s.bmp"' % (tex, _safe(tex))
+    # numbered files, as in the build preview: the game's host cannot write a path over 260 characters, and a deep
+    # project folder plus a long texture name went over it with no error, leaving imported models white (4 Dec 2026)
+    stems = {tex: '%d' % n for n, tex in enumerate(t for t in textures if t != 'none')}
+    cmds = [r'OBJ EXPORT TYPE=Texture NAME=%s FILE="..\Output\tex\%s.bmp"' % (tex, stems[tex])
             for tex in textures if tex != 'none']
     try:
         if files is None:
@@ -534,19 +537,19 @@ def export_textures(session, textures, folder, log=print):
         log('some textures were not exported: %s' % str(e)[:200])
     # compressed (DXT1) and true-colour textures come out of OBJ EXPORT as empty files: decoded by the host
     def empty(tex):
-        f = bmp_dir / (_safe(tex) + '.bmp')
+        f = bmp_dir / (stems[tex] + '.bmp')
         return not f.exists() or f.stat().st_size == 0
     raw = [tex for tex in textures if tex != 'none' and empty(tex)]
     if raw and files is None:
         try:
-            session.batch([r'UC_TEXDUMP %s ..\Output\tex\%s.raw' % (tex, _safe(tex)) for tex in raw], timeout=600)
+            session.batch([r'UC_TEXDUMP %s ..\Output\tex\%s.raw' % (tex, stems[tex]) for tex in raw], timeout=600)
         except RuntimeError as e:
             log('some textures were not decoded: %s' % str(e)[:200])
     from texture_cache import TexturePreviews
     previews = TexturePreviews(folder.parent / '_texture_previews' / folder.name)
     tex_info = {}
     for tex, (w, h) in textures.items():
-        stem = files.get(tex, '_none') if files is not None else _safe(tex)
+        stem = files.get(tex, '_none') if files is not None else stems.get(tex, '_none')
         bmp = bmp_dir / (stem + '.bmp')
         rawf = bmp_dir / (stem + '.raw')
         png = None
@@ -560,6 +563,9 @@ def export_textures(session, textures, folder, log=print):
                 png = name
         tex_info[tex] = dict(png=png, w=w, h=h)
     previews.finish()
+    lost = [tex for tex, info in tex_info.items() if tex != 'none' and info['png'] is None]
+    if lost:
+        log('%d texture(s) came out with no picture (they show a flat colour): %s' % (len(lost), ', '.join(lost[:3])))
     return tex_info
 
 

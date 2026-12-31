@@ -1,4 +1,4 @@
-// Tools > Draw wall / road / floor / ceiling: click points on the map, Enter (or click the first point again, or
+// Tools > Draw: click points on the map, Enter (or click the first point again, or
 // double-click) to finish. edits.drawn = [{name, kind, pts: [[x, y], ...], z, closed, ...settings}] in Unreal
 // units; editor/drawn.py makes the brushes at Rebuild from the same numbers (DRAW_DEFAULTS mirrors DEFAULTS there).
 // Shown here like the blocks: a translucent volume with its edges, dressed (dress(g), app.js) with its textures as the

@@ -74,6 +74,9 @@ import { freePid, isMember, linkOf, linkFields, copiesOf, outdated, overridesOf,
 import { createTextureTransfer } from './texture-transfer.js';
 import { createSurfaceTexturePreview } from './surface-texture-preview.js';
 import { createTextureSlip, sameFrame } from './texture-slip-ui.js';
+import { createSlipTool, SLIP_TOOL_HELP } from './texture-slip-tool.js';
+import { createViewCursor } from './view-cursors.js';
+import { modeOf } from './shortcut-help.js';
 import { queueProblem, ROW_LIMIT } from './texture-slip.js';
 import { copyFacePaint, paintRowsOf, portableRows } from './face-paint-copy.js';
 import { createDrawTools, DRAW_LABELS, DRAW_DEFAULTS } from './draw-tools.js';
@@ -126,6 +129,9 @@ import { viewRotation, eyeHeight, sameRotation, turnsPart, planStays, SAME_PLACE
 import { split as splitPoints, intersect as intersectPoints, subtract as subtractPoints } from './brush-ops.js';
 import { mirrorPoint, mirrorBlock, mirrorDrawing, mirrorMotion, faceMirrored } from './mirror.js';
 import { carryProps, seatedAt, turnOf, usesOf, misfits, NEEDS } from './replace-class.js';
+import { FLY_WAIT, flyAt, gatherRows } from './flyout.js';
+import { PARTS, createFolds, partOf, partOpen } from './inspector-folds.js';
+import { closeOnEsc } from './window-esc.js';
 import { VIEW_MODES, createViewModes } from './view-modes.js';
 import { lightReach, lightHue, engineColour, lightsHere, LIGHT_EFFECTS } from './light-reach.js';
 import { lightLevel, lampSeed, panRate, zoneView, nearestLights, givesLight, lightNotes, NOTE_PROPS, MOVING_LIGHTS, ZONE_PAN } from './light-effects.js';
@@ -211,7 +217,7 @@ try { showIcons = localStorage.getItem('deusedix.viewIcons') !== '0'; } catch { 
 let soundBrowser = null, soundCat = null;
 let inspectorPin = null, inspectorPinBar = null;
 let inspectorWindows = null;           // right click > Properties…: an Inspector of one object each (inspector-windows-view.js)
-let textureTransfer = null, surfaceTexturePreview = null, textureSlip = null;
+let textureTransfer = null, surfaceTexturePreview = null, textureSlip = null, slipTool = null;
 // the surface rows the map shown was built with (/api/scene builtSurfaces; { maybe }: not known), what the last preview of
 // the queued rows could not show (surface-texture-preview.js apply: { later, refused }), the warning said of them last,
 // and the corners each face mesh was built with (geometry.json's pos and piece: the preview's UVs, the Texture Slip)
@@ -1008,7 +1014,8 @@ function setMeshLight(mesh, tint) {
     mesh.material = mesh.geometry.getAttribute('uv1') && lightAtlas && !(mesh.userData.flags & PF.unlit) ? variant(base, 'lit') : variant(base, 'unlit');
   else if (mesh.userData.flags & PF.unlit) mesh.material = variant(base, 'unlit');       // flames, screens
   else mesh.material = variant(base, 'lit', tint || [1, 1, 1]);
-  if (mesh.userData.world) { mesh.material = effectMaterial(holeCutMaterial(mesh.material)); panEffect(mesh); }
+  // (a hole cuts the walls, not a door placed in it, which vanished until the Rebuild: 31 Dec 2026)
+  if (mesh.userData.world) { mesh.material = effectMaterial(mesh.userData.mover ? mesh.material : holeCutMaterial(mesh.material)); panEffect(mesh); }
 }
 // Holes are cut by the engine at Rebuild (a subtract brush). Until then the 3D view hides the walls, floors and
 // ceilings inside every hole block, live while it is moved or resized (Gabby, 17 Oct 2026: "how can I see the
@@ -1860,6 +1867,7 @@ function syncStructures() {
         const mesh = new THREE.Mesh(geometry, prefabMaterial(part));
         mesh.userData.tex = part.tex; mesh.userData.flags = tf(part.tex, part.flags);
         mesh.userData.world = true;
+        mesh.userData.mover = !!e.mover;
         obj.add(mesh);
         setMeshLight(mesh);
       }
@@ -2743,11 +2751,15 @@ document.body.appendChild(ctxMenu);
   #ctxmenu .hier-icon { display:inline-flex; width:16px; height:16px; flex:none; }
   #ctxmenu .hier-icon svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   #ctxmenu hr { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+  #ctxmenu .ctx-sub > svg { flex:none; width:9px; height:9px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.7; }
+  #ctxmenu .ctx-sub.open { background:var(--field); color:var(--heading, inherit); }
+  #ctxmenu .ctx-fly { position:fixed; min-width:180px; max-width:340px; padding:4px; background:var(--panel);
+    border:1px solid var(--line); border-radius:var(--radius-window, 6px); box-shadow:0 10px 30px rgba(0,0,0,.5); }
   #details .inspector-object-heading { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   #details .inspector-object-heading > b { flex:1; min-width:0; overflow-wrap:anywhere; }
   #details .inspector-primary-actions { display:flex; gap:5px; flex:none; }
-  #details .inspector-primary { display:inline-flex; align-items:center; justify-content:center; width:30px; height:28px; min-width:30px; padding:0; border:1px solid currentColor; border-radius:var(--radius-button, 4px); }
-  #details .inspector-primary svg { width:17px; height:17px; display:block; flex:none; }
+  #details .inspector-primary { display:inline-flex; align-items:center; justify-content:center; width:26px; height:24px; min-width:26px; padding:0; border:1px solid currentColor; border-radius:var(--radius-button, 4px); }
+  #details .inspector-primary svg { width:15px; height:15px; display:block; flex:none; }
   #details .inspector-primary.talk { color:#83cfff; background:#19394b; }
   #details .inspector-primary.connect { color:#ffd17b; background:#49371b; }
   #details .inspector-primary:hover:not(:disabled) { filter:brightness(1.2); }
@@ -2765,15 +2777,44 @@ document.body.appendChild(ctxMenu);
 let ctxItems = [], hierarchyDragging = false;
 function openMenu(x, y, items) {
   ctxItems = items;
-  // it.icon: the kind's icon before the label (hierarchyIcon's), it.on: selected now
-  ctxMenu.innerHTML = items.map((it, i) => it.sep ? '<hr>' : `<button data-ci="${i}" ${it.off ? 'disabled' : ''}${it.on ? ' class="on"' : ''}><span>${it.icon || ''}${escapeHtml(it.label)}</span>${it.key ? `<small>${escapeHtml(it.key)}</small>` : ''}</button>`).join('');
+  closeCtxSub();
+  // the commands with the same it.sub in one row that opens them beside it (flyout.js); it.icon: the kind's icon before the
+  // label (hierarchyIcon's), it.on: selected now
+  ctxRows = gatherRows(items);
+  ctxMenu.innerHTML = ctxRows.map((r, n) => (r.sub ? `<button class="ctx-sub" data-csub="${n}" aria-haspopup="menu" ${r.inside.every((i) => items[i].off) ? 'disabled' : ''}><span>${escapeHtml(r.sub)}</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m4 2 3 3-3 3"/></svg></button>` : ctxRow(r.index))).join('');
   ctxMenu.classList.add('open');
   const r = ctxMenu.getBoundingClientRect();
   ctxMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
   ctxMenu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
 }
-function closeMenu() { ctxMenu.classList.remove('open'); }
+function closeMenu() { closeCtxSub(); ctxMenu.classList.remove('open'); }
+const ctxRow = (i) => { const it = ctxItems[i]; return it.sep ? '<hr>' : `<button data-ci="${i}" ${it.off ? 'disabled' : ''}${it.on ? ' class="on"' : ''}><span>${it.icon || ''}${escapeHtml(it.label)}</span>${it.key ? `<small>${escapeHtml(it.key)}</small>` : ''}</button>`; };
+let ctxRows = [], ctxFly = null, ctxFlyTimer = 0;
+function closeCtxSub() {
+  clearTimeout(ctxFlyTimer);
+  ctxFly?.remove(); ctxFly = null;
+  ctxMenu.querySelector('.ctx-sub.open')?.classList.remove('open');
+}
+function openCtxSub(b) {
+  clearTimeout(ctxFlyTimer);
+  if (b.classList.contains('open')) return;
+  closeCtxSub();
+  b.classList.add('open');
+  ctxFly = Object.assign(document.createElement('div'), { className: 'ctx-fly', innerHTML: ctxRows[+b.dataset.csub].inside.map(ctxRow).join('') });
+  ctxMenu.appendChild(ctxFly);
+  const at = flyAt({ menu: ctxMenu.getBoundingClientRect(), row: b.getBoundingClientRect(), w: ctxFly.offsetWidth, h: ctxFly.offsetHeight, vw: innerWidth, vh: innerHeight });
+  ctxFly.style.left = at.left + 'px'; ctxFly.style.top = at.top + 'px';
+}
+ctxMenu.addEventListener('pointerover', (e) => {
+  if (e.target.closest('.ctx-fly')) { clearTimeout(ctxFlyTimer); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  clearTimeout(ctxFlyTimer);
+  ctxFlyTimer = setTimeout(() => (b.matches('.ctx-sub:not(:disabled)') ? openCtxSub(b) : closeCtxSub()), ctxFly ? FLY_WAIT.change : FLY_WAIT.open);
+});
 ctxMenu.addEventListener('click', (e) => {
+  const s = e.target.closest('.ctx-sub');
+  if (s) { openCtxSub(s); return; }
   const b = e.target.closest('[data-ci]');
   if (!b) return;
   closeMenu();
@@ -2796,6 +2837,8 @@ function texRowForHit(rows, hit) {
   const data = hit?.object?.userData;
   return data && rows.find(row => row.kind === 'actor' ? data.slot === row.slot : data.tex === row.tex);
 }
+// The commands on a thing, in the menu's order. Those with a sub are in the submenu of that name (openMenu; one alone stays in
+// the menu): on a character the menu was 27 rows (31 Dec 2026), now it holds what is done all the time and Delete last.
 function menuFor(spec, surface = null) {
   const items = [];
   if (spec.startsWith('p:')) {
@@ -2815,19 +2858,19 @@ function menuFor(spec, surface = null) {
       ? { label:'Dialogue…', off:locked, run:use(() => window.__story?.openFor(a.name)) } : null;
     if (dialogue && isCharacter(a)) items.push(dialogue);
     if (a) items.push({ label:'Connect…', off:locked, run:use(() => connectObject(o)) });
-    if (a) items.push({ label:'Connect within radius…', off:locked, run:use(() => connectAreaObject(o)) });
+    if (a) items.push({ label: 'Interactions…', run: () => focusInspector(spec, '#lkwhen, #lkconnect') });
+    if (a) items.push({ sub:'Logic', label:'Connect within radius…', off:locked, run:use(() => connectAreaObject(o)) });
     if (a && isCharacter(a) && !edits.deleted?.[a.name]) {     // P9: the game rules on anyone of a kind, of a faction
       const fac = factionOf(a);
-      items.push({ label:`Make a group of every ${lgKindLabel(a.cls)}…`, off:locked, run:() => lgMakeSet({ kind: String(a.cls).split('.').pop() }) });
-      if (fac && fac !== 'None') items.push({ label:`Make a group of the faction ${fac}…`, off:locked, run:() => lgMakeSet({ faction: fac }) });
+      items.push({ sub:'Logic', label:`Make a group of every ${lgKindLabel(a.cls)}…`, off:locked, run:() => lgMakeSet({ kind: String(a.cls).split('.').pop() }) });
+      if (fac && fac !== 'None') items.push({ sub:'Logic', label:`Make a group of the faction ${fac}…`, off:locked, run:() => lgMakeSet({ faction: fac }) });
     }
     const mover = a || (d?.box?.mover ? lkActor(d.box.name) : null);      // P3 slice 8: a door's phases (mover-phases.js),
     if (mover && mayHavePhases(mover)) {                                   // a moving block's too
       const has = moverPhasesOf(mover);
-      items.push({ label: has ? 'Its phases…' : 'Give it phases…', off: locked && !has, run: use(() => giveItPhases(mover)) });
+      items.push({ sub: 'Logic', label: has ? 'Its phases…' : 'Give it phases…', off: locked && !has, run: use(() => giveItPhases(mover)) });
     }
     if (dialogue && !isCharacter(a)) items.push(dialogue);
-    if (a) items.push({ sep:true });
   }
   if (several) {        // rules on all of them at once (P3): the objects that can set a rule off, at least two
     const things = targets.map((p) => p.userData.actor).filter(Boolean);
@@ -2847,23 +2890,18 @@ function menuFor(spec, surface = null) {
       items.push({ sep: true });
     }
   }
-  const hidden = targets.length > 0 && targets.every(objectEyeOff);
-  items.push({ label: hidden ? 'Show in Scene' : 'Hide in Scene', run: () => setObjectView(keys, 'hidden', !hidden) });
-  items.push({ label: ownLock ? 'Unlock selection' : 'Lock selection', run: () => setObjectView(keys, 'locked', !ownLock) });
-  const actors = targets.filter(p => p.userData.actor), enabled = actors.some(p => !edits.disabled?.[p.userData.actor.name]);
-  if (actors.length) items.push({ label: enabled ? 'Disable in game' : 'Enable in game', off: locked, run: () => setGameEnabled(actors.map(p => p.userData.actor.name), !enabled) });
-  items.push({ sep: true });
+  const place = [];                      // Place's, after the selection's own commands
   if (!several) {
     const o = objOf(spec), d = o?.userData, a = d?.actor;
     const use = (fn) => () => { specSelect(spec); return fn(o); };
-    if (a && isCharacter(a)) items.push({ label: 'Animation Studio…', off: locked, run: use(() => window.__studio?.open(a.cls)) });
-    if (a && isCharacter(a)) items.push({ label: 'Pose here…', off: locked, run: use(() => mapPose.open(o)) });
+    if (a && isCharacter(a)) items.push({ sub: 'Pose and animate', label: 'Animation Studio…', off: locked, run: use(() => window.__studio?.open(a.cls)) });
+    if (a && isCharacter(a)) items.push({ sub: 'Pose and animate', label: 'Pose here…', off: locked, run: use(() => mapPose.open(o)) });
     if (a?.cls === 'UCCutscene') items.push({ label: 'Edit cutscene…', off: locked, run: use(() => window.__cutscene?.open(a.name)) });
     else if (a || (d?.box && !d.box.hole && !d.box.water && !d.box.portal && !d.box.climb))
-      items.push({ label: 'Animate movement…', off: locked, run: use(() => openAnim(o)) });
+      items.push({ sub: 'Pose and animate', label: 'Animate movement…', off: locked, run: use(() => openAnim(o)) });
     // a door, a window, a sign put on a wall: a hole as big as it through the wall (openWallFor)
     if (o && (a || isStruct(o) || (d?.box && !d.box.hole && !d.box.water && !d.box.portal && !d.box.climb)) && d?.kind !== 'light' && d?.kind !== 'logic')
-      items.push({ label: 'Open the wall for it', off: locked, run: use(() => openWallFor(o)) });
+      place.push({ label: 'Open the wall for it', off: locked, run: use(() => openWallFor(o)) });
     if (d?.kind === 'light') items.push({ label: 'Light settings…', run: () => focusInspector(spec, '[data-inspector-section="Light"]') });
     if (a && (propSchema[a.cls] || []).some(f => f.kind === 'text'))
       items.push({ label: 'Edit text…', run: () => focusInspector(spec, '.game-document') });
@@ -2875,34 +2913,40 @@ function menuFor(spec, surface = null) {
     if (clickedTexture) items.push({ label: `Edit texture ${shortTex(texOverride(o, clickedTexture)?.tex || clickedTexture.tex)}…`, off: locked, run: editTex(clickedTexture) });
     else if (texList.length === 1) items.push({ label: 'Edit texture…', off: locked, run: editTex(texList[0]) });
     else if (texList.length > 1 && texList.length <= 4)
-      for (const row of texList) items.push({ label: `Edit texture ${shortTex(texOverride(o, row)?.tex || row.tex)}…`, off: locked, run: editTex(row) });
+      for (const row of texList) items.push({ sub: 'Textures', label: `Edit texture ${shortTex(texOverride(o, row)?.tex || row.tex)}…`, off: locked, run: editTex(row) });
     else if (texList.length) items.push({ label: 'Edit textures…', run: () => focusInspector(spec, '[data-inspector-section="textures"]') });
-    if (a) items.push({ label: 'Interactions…', run: () => focusInspector(spec, '#lkwhen, #lkconnect') });
     // as Unity's: a floating Inspector of this one object, that stays on it while others are selected (at most 3)
     if (o && keyOf(o)) items.push({ label: 'Properties…', run: () => openProperties(o) });
     if (items.length) items.push({ sep: true });
   }
   const actOnSelection = (fn) => () => { if (!several) specSelect(spec); return fn(); };
   items.push({ label: 'Focus', key: 'F', run: () => { if (!several) specSelect(spec); focusSelected(); } });
-  const ofClass = !several && objOf(spec)?.userData?.actor;
-  if (ofClass) items.push({ label: `Select all ${clsShown(ofClass.cls)}`, run: () => selectAllOfClass(ofClass.cls) });
-  const referred = !several && objOf(spec);      // an object or a moving block: what points at it, what it points at
-  if (referred?.userData?.actor || lkObjBox(referred?.userData?.box)) items.push({ label: 'Find references', run: () => findReferences(referred) });
-  if (surface?.under) items.push({ label: 'Select under cursor…', key: 'Ctrl+right click', run: surface.under });
   items.push({ label: 'Duplicate', key: 'Ctrl+D', off: locked, run: actOnSelection(duplicateSelected) });
   items.push({ label: 'Cut', key: menuKey('cut'), off: locked, run: actOnSelection(cutSelected) });
   items.push({ label: 'Copy', key: 'Ctrl+C', run: actOnSelection(copySelected) });
   if (targets.some((p) => p.userData.actor))    // another class for each, at its place and under its name
     items.push({ label: 'Replace with…', off: locked, run: actOnSelection(replaceSelection) });
-  if (spec.startsWith('n:') || spec.startsWith('s:') || several)
-    items.push({ label: 'Save as prefab…', off: !!gameView?.active, run: actOnSelection(() => prefabBrowser.save()) });
-  items.push(...prefabMenu(keys, locked));       // linked copies of a prefab: Select instances, Update, Apply, Unpack
+  if (surface?.under) items.push({ sub: 'Select', label: 'Select under cursor…', key: 'Ctrl+right click', run: surface.under });
+  const ofClass = !several && objOf(spec)?.userData?.actor;
+  if (ofClass) items.push({ sub: 'Select', label: `Select all ${clsShown(ofClass.cls)}`, run: () => selectAllOfClass(ofClass.cls) });
+  const referred = !several && objOf(spec);      // an object or a moving block: what points at it, what it points at
+  if (referred?.userData?.actor || lkObjBox(referred?.userData?.box)) items.push({ sub: 'Select', label: 'Find references', run: () => findReferences(referred) });
   for (const [m, label] of PLACE_MODES)        // Drop to floor / Stick to surface: the one chosen is End's
-    items.push({ label, key: m === placeMode ? (menuKey('drop') || 'End') : '', off: locked, run: actOnSelection(() => placeSelected(m)) });
+    items.push({ sub: 'Place', label, key: m === placeMode ? (menuKey('drop') || 'End') : '', off: locked, run: actOnSelection(() => placeSelected(m)) });
   if (targets.some((p) => p.userData.actor))    // then a click on the point (T aims at the pointer at once)
-    items.push({ label: 'Aim at a point…', key: menuKey('aim') || 'T', off: locked, run: actOnSelection(() => armAim()) });
-  items.push({ sep: true });
-  items.push({ label: 'Create folder', key: menuKey('nest'), off: locked, run: () => { const before = nests().length; nestKeys(keys); if (nests().length > before && selected === groupPivot && groupPivot.userData.nest) renameFolder(groupPivot.userData.nest); } });
+    items.push({ sub: 'Place', label: 'Aim at a point…', key: menuKey('aim') || 'T', off: locked, run: actOnSelection(() => armAim()) });
+  items.push(...place.map((it) => ({ ...it, sub: 'Place' })));
+  const hidden = targets.length > 0 && targets.every(objectEyeOff);
+  items.push({ sub: 'Show and lock', label: hidden ? 'Show in Scene' : 'Hide in Scene', run: () => setObjectView(keys, 'hidden', !hidden) });
+  items.push({ sub: 'Show and lock', label: ownLock ? 'Unlock selection' : 'Lock selection', run: () => setObjectView(keys, 'locked', !ownLock) });
+  const actors = targets.filter(p => p.userData.actor), enabled = actors.some(p => !edits.disabled?.[p.userData.actor.name]);
+  if (actors.length) items.push({ sub: 'Show and lock', label: enabled ? 'Disable in game' : 'Enable in game', off: locked, run: () => setGameEnabled(actors.map(p => p.userData.actor.name), !enabled) });
+  if (spec.startsWith('n:') || spec.startsWith('s:') || several)
+    items.push({ sub: 'Prefab', label: 'Save as prefab…', off: !!gameView?.active, run: actOnSelection(() => prefabBrowser.save()) });
+  // linked copies of a prefab: Select instances, Update, Apply, Unpack
+  items.push(...prefabMenu(keys, locked).map((it) => ({ ...it, sub: 'Prefab' })));
+  if (spec.startsWith('n:')) items.push({ sep: true });
+  items.push({ sub: 'Folder', label: 'Create folder', key: menuKey('nest'), off: locked, run: () => { const before = nests().length; nestKeys(keys); if (nests().length > before && selected === groupPivot && groupPivot.userData.nest) renameFolder(groupPivot.userData.nest); } });
   if (spec.startsWith('n:')) {
     const id = spec.slice(2);
     items.push({ label: 'Un-nest', key: menuKey('unnest'), run: () => unnestNest(id) });
@@ -2912,13 +2956,13 @@ function menuFor(spec, surface = null) {
     items.push({ label: here ? 'New objects go to the top level' : 'New objects go here', run: () => setNewObjectsFolder(here ? null : id) });
   }
   const st = spec.startsWith('s:') && structures[spec.slice(2)];
-  if (st && canTakeApart(st)) items.push({ label: 'Un-nest: take it apart', key: menuKey('unnest'), run: () => takeApart(st) });
+  if (st && canTakeApart(st)) items.push({ sub: 'Folder', label: 'Un-nest: take it apart', key: menuKey('unnest'), run: () => takeApart(st) });
   const holder = spec.startsWith('a:') && structures[actorStruct[spec.slice(2)]];
-  if (holder) items.push({ label: `Take out of "${holder.label}"`, run: () => takeOut(spec) });
+  if (holder) items.push({ sub: 'Folder', label: `Take out of "${holder.label}"`, run: () => takeOut(spec) });
   const n = parentNest(spec);
-  if (n) items.push({ label: `Take out of "${n.label}"`, run: () => takeOut(spec) });
+  if (n) items.push({ sub: 'Folder', label: `Take out of "${n.label}"`, run: () => takeOut(spec) });
   const into = nests().filter((x) => x !== n && 'n:' + x.id !== spec && !(spec.startsWith('n:') && nestsWithin(spec.slice(2)).includes(x.id)));
-  for (const x of into.slice(0, 8)) items.push({ label: `Move into "${x.label}"`, run: () => moveTo(spec, x.id) });
+  for (const x of into.slice(0, 8)) items.push({ sub: 'Folder', label: `Move into "${x.label}"`, run: () => moveTo(spec, x.id) });
   items.push({ sep: true });
   items.push({ label: several ? `Delete these ${keys.length}` : 'Delete', key: 'Del', off: locked, run: () => { if (!several) specSelect(spec); if (!selected && spec.startsWith('n:') && deleteFolder(spec.slice(2))) return; deleteSelected(); } });
   return items;
@@ -3130,13 +3174,14 @@ canvas.addEventListener('pointerup', (e) => {
   let o = null, textureHit = null;
   if (hp && (!hw || hp.distance <= hw.distance + 4)) { textureHit = hp; o = hp.object; while (o.parent !== proxies) o = o.parent; }
   else if (hw) { textureHit = hw; o = structureOf(hw.object); }
-  if (!o) return;
+  const texture = textureHit === hw && surfaceTools.faceAt(hw) ? [{ label: 'Edit this texture', key: 'Alt+click', run: () => surfaceTools.pick(hw, false) }] : [];
+  if (!o) { if (texture.length) openMenu(e.clientX, e.clientY, [...texture, { label: 'Select under cursor', key: 'Ctrl+right click', run: under }]); return; }
   const k = keyOf(o), n = outerNest(k), want = n ? 'n:' + n.id : k;
   if (!selKeys().includes(want) && !(selected === groupPivot && members().includes(o))) {
     if (objectLocked(o)) specSelect(want); else pickOne(o, e);
   }
   const sel = selKeys();
-  openMenu(e.clientX, e.clientY, menuFor(sel.includes(want) ? want : sel[0] || want, { owner: o, hit: textureHit, under }));
+  openMenu(e.clientX, e.clientY, [...texture, ...menuFor(sel.includes(want) ? want : sel[0] || want, { owner: o, hit: textureHit, under })]);
 });
 
 // The Browser's favourites, as Unity's Project window has them: the star of a tile keeps it in a group at the top of its
@@ -3522,7 +3567,9 @@ async function dressDrawn(g) {
     for (let k = 0; k < f.pos.length; k += 3) T(f.pos.slice(k, k + 3)).sub(at).applyQuaternion(back).toArray(pos, k);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(f.uv), 2));
+    // the game's v runs down the picture, blockLook's texture up (blockGeometry turns it too): without this a drawing
+    // showed its textures upside down until the Rebuild (31 Dec 2026)
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(f.uv).map((x, k) => (k % 2 ? -x : x)), 2));
     const look = looks[i];
     const mat = look ? new THREE.MeshBasicMaterial({ map: look.map, color: 0xd9d9d9, alphaTest: look.masked ? 0.5 : 0, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) : new THREE.MeshBasicMaterial({ color: 0x8a8f99, side: THREE.DoubleSide });
@@ -3746,7 +3793,7 @@ function rebuildProxies() {
   }
   for (const a of edits.added) makeProxy(Object.assign({ kind: addedKind(a.cls) }, a, { light: /^(Light|Spotlight)$/.test(a.cls) ? { hue: a.props?.LightHue ?? 32, sat: a.props?.LightSaturation ?? 160 } : null }), 'added');
   for (const b of edits.boxes) makeBoxProxy(b);
-  for (const dp of edits.drawn || []) proxies.add(drawTools.proxy(dp));     // Map > Draw wall / road / floor / roof
+  for (const dp of edits.drawn || []) proxies.add(drawTools.proxy(dp));     // Tools > Draw wall / road / floor / roof
   applyTextureOverrides();
   applyLighting();
   applyObjectVisibility();
@@ -3767,7 +3814,7 @@ function rebuildProxies() {
 
 // ---------------------------------------------------------------- selection and transforms
 const ray = new THREE.Raycaster();
-// Tools > Draw wall / road / floor / ceiling: points clicked on the map (draw-tools.js; brushes by editor/drawn.py)
+// Tools > Draw: points clicked on the map (draw-tools.js; brushes by editor/drawn.py)
 // the end of stairs or a roof clicked on a wall just under a ledge: the ledge's floor (rays down round the
 // point; only up onto one, within `radius`): the point stays where it was clicked, at the ledge's height
 function ledgeNear(ue, radius) {
@@ -3836,18 +3883,22 @@ function keepRecentTexture(ref) {
 }
 // a face can be edited (the Surface panel, the Texture Slip): its structure is not locked
 function canEditFace(face) { return !selectionLocked(structures[face.structure]?.obj); }
-// a label over the 3D view while Face selection (Q) is on: how to go back to objects
-const faceModeLabel = floatingLabel();
-faceModeLabel.textContent = 'Face selection \u00b7 Q or Esc to go back to objects';
-function showFaceModeLabel(on) {
-  if (!on) { faceModeLabel.style.display = 'none'; return; }
+// a label over the 3D view while a tool that is not the gizmo's is on (the Slip tool, Face selection): what it does and
+// how to leave it
+const toolLabel = floatingLabel();
+function showToolLabel() {
+  const text = slipTool?.on ? `${SLIP_TOOL_HELP} \u00b7 Y or Esc ends it`
+    : surfaceTools.mode ? 'Textures: click a wall, floor or ceiling \u00b7 Q or Esc to go back to objects' : '';
+  toolLabel.textContent = text;
+  if (!text) { toolLabel.style.display = 'none'; return; }
   const r = canvas.getBoundingClientRect();
-  faceModeLabel.style.display = 'block';
-  faceModeLabel.style.left = Math.round(r.left + r.width / 2 - faceModeLabel.offsetWidth / 2) + 'px';
-  faceModeLabel.style.top = Math.round(r.top + 8) + 'px';
+  toolLabel.style.display = 'block';
+  toolLabel.style.left = Math.round(r.left + r.width / 2 - toolLabel.offsetWidth / 2) + 'px';
+  const bar = document.querySelector('#vptools')?.getBoundingClientRect();        // under the view's toolbar
+  toolLabel.style.top = Math.round(Math.max(r.top, bar?.height ? bar.bottom : 0) + 8) + 'px';
 }
-window.addEventListener('resize', () => { if (surfaceTools.mode) showFaceModeLabel(true); });
-const surfaceTools = createSurfaceTools({ THREE, getEdits: () => edits, pushUndo, setDirty, onMode: (on) => showFaceModeLabel(on),
+window.addEventListener('resize', showToolLabel);
+const surfaceTools = createSurfaceTools({ THREE, getEdits: () => edits, pushUndo, setDirty, onMode: () => { slipTool?.end(); showToolLabel(); vpBar?.refresh(); },
   deselect: () => select(null), status, log, escapeHtml,
   textures: () => [...Object.keys(mapTex), ...Object.keys(edits.textures || {}), ...texturePreviewInfo.keys()],
   canShowPanel: () => !inspectorIsPinned(),
@@ -3856,8 +3907,12 @@ const surfaceTools = createSurfaceTools({ THREE, getEdits: () => edits, pushUndo
   onlyAfterRebuild: (ids) => { const later = new Set(surfacePreview.later); return ids.filter((id) => later.has(id)).length; },
   onChange: () => { refreshSurfaceTexturePreview(); wake(); },
   recent: { list: recentTextures, add: keepRecentTexture }, picture: (ref) => textureInfoFor(ref)?.url || '', keyOf: (id) => menuKey(id) || '',
-  slip: () => window.__menubar?.press('faceslip'),           // the panel's Slip: what Edit > Slip the texture runs
-  attachPicker: (input) => texturePicker.attach(input) });   // its Texture field: the picker with pictures, every texture
+  slip: () => window.__menubar?.press('faceslip'),           // the panel's Slip: the Slip tool on (Y)
+  attachPicker: (input) => texturePicker.attach(input),      // its Texture field: the picker with pictures, every texture
+  openPicker: (input) => texturePicker.open(input),
+  refOf: (name) => texturePicker.refOf(name),                // a typed name: the texture it is, or none
+  arriving: (ref) => !!texturePreviewPending.get(ref) && !texturePreviewInfo.has(ref),
+  mappingOf: (id) => surfaceTexturePreview?.current(id) ?? null });   // its Size and Position: how the texture lies now
 function textureInfoFor(ref) {
   if (texturePreviewInfo.has(ref)) return texturePreviewInfo.get(ref);
   const ownName = edits.textures?.[ref] ? ref : shortTex(ref), own = edits.textures?.[ownName];
@@ -3882,8 +3937,8 @@ function refreshSurfaceTexturePreview() {
     api('/api/texture_source?tex=' + encodeURIComponent(ref) + '&script=' + encodeURIComponent(currentScript)).then(info => {
       if (generation !== mapGeneration || script !== currentScript) return;
       texturePreviewInfo.set(ref, { ...info, ref });
-      refreshSurfaceTexturePreview(); wake();
-    }).catch(() => {}); // A failed source is retried on reopening, not in every frame.
+      refreshSurfaceTexturePreview(); surfaceTools.pictureCame(); wake();
+    }).catch(() => { if (generation === mapGeneration) { texturePreviewPending.set(ref, false); surfaceTools.pictureCame(); } }); // retried on reopening, not in every frame
   }
 }
 surfaceTexturePreview = createSurfaceTexturePreview({ THREE, textureInfo: textureInfoFor,
@@ -3922,22 +3977,36 @@ function slipTarget(e) {
     normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
 }
 // why the Texture Slip cannot start now, '' when it can: no map (or one being opened), a Rebuild running, the game
-// played, a cutscene panel open (its keys); no face selected: the Surface tools' noFaces, as the recent textures and
-// Grow say it (in Face selection a click, outside it Alt+click or Face selection's key)
-function slipWaits() {
+// played, a cutscene panel open (its keys): slipBlocked, all the Slip tool asks (its press selects the face); no face
+// selected: the Surface tools' noFaces, as the recent textures and Grow say it (in Face selection a click, outside it
+// Alt+click or Face selection's key)
+function slipBlocked() {
   if (!script || mapLoading) return 'Open a map first.';
   if (buildJob) return rebuildWaits('the Texture Slip waits');
   if (gameView?.active) return 'Stop the game first: the Texture Slip works in the editor.';
   if (window.__cutscene?.isOpen()) return 'Close the cutscene panel first: the Texture Slip needs the keys.';
-  if (!surfaceTools.hasSelection) return surfaceTools.noFaces('faces');
   return '';
 }
+function slipWaits() { return slipBlocked() || (surfaceTools.hasSelection ? '' : surfaceTools.noFaces('faces')); }
 // the Texture Slip (texture-slip-ui.js): Y over the selected faces rolls and sizes their texture, as Premiere's slip tool
 textureSlip = createTextureSlip({ THREE, win: window, canvas, camera, label: floatingLabel(),
   ray: (e) => mouseRay(e).ray, pointed: slipTarget, frameOf: builtFrame,
   faces: { selected: () => surfaceTools.selectedFaces(), canEdit: canEditFace }, preview: surfaceTexturePreview,
   refresh: () => { refreshSurfaceTexturePreview(); wake(); }, queue: (rows, label, line) => surfaceTools.queueRows(rows, label, line),
   queued: () => edits.surfaces || [], room: () => ROW_LIMIT - (edits.surfaces?.length || 0), can: slipWaits, status, wake });
+// the Slip tool (texture-slip-tool.js; Y, the 3D view's toolbar): drag a wall's texture. The other tools that take the
+// view's clicks end it
+const viewClicksTaken = () => !!(placing || lkPicking || aimPicking || texturePicking || fillPicking || measure?.active || vertexEdit?.active || mapPose.active);
+slipTool = createSlipTool({ win: window, canvas, slip: textureSlip, pointed: slipTarget,
+  selected: (id) => surfaceTools.selectedFaces().some((f) => f.id === id),
+  pick: (e, add) => surfaceTools.pick(visibleHits(mouseRay(e).intersectObjects(world.children, true))[0], add),
+  why: slipBlocked, busy: viewClicksTaken, flying: () => cam.look, status,
+  onChange: () => { showToolLabel(); vpBar?.refresh(); viewCursor?.ask(); } });
+window.addEventListener('deusedix:map-state', (e) => { if (!e.detail?.open) slipTool.end(); });
+window.addEventListener('deusedix:play-state', (e) => { if (e.detail?.active) slipTool.end(); });
+// the 3D view's pointer: what a click there does now (view-cursors.js)
+const viewCursor = createViewCursor({ win: window, canvas, state: () => ({ mode: modeOf(shortcutState()), texture: !!texturePicking, link: !!lkPicking,
+  fill: fillPicking, over: textureSlip.active ? !textureSlip.waiting : slipTool.over }) });
 textureTransfer = createTextureTransfer({ canvas,
   context: () => script && !mapLoading && !gameView?.active ? `${projectContext?.id || ''}|${script}|${mapGeneration}|${tutorialSession.revision}` : null,
   status,
@@ -4082,7 +4151,7 @@ function texturePickClick(e) {
   endTexturePick(name);
 }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && texturePicking) { e.stopPropagation(); e.preventDefault(); endTexturePick(null); status('Taking a texture cancelled.'); } }, true);
-// Tools > Close an opening (close-opening.js; Gabby, 13 Nov 2026: "we open walls with holes, can we close them,
+// Tools > Fill an opening (close-opening.js; Gabby, 13 Nov 2026: "we open walls with holes, can we close them,
 // taking the texture around?"): a click inside a doorway, a window or a hole in a floor or ceiling of the map makes a
 // solid block that fills it, its front and back laid as the wall round it (blocks.py matched). Shift+click: another.
 let fillPicking = false;
@@ -4457,7 +4526,17 @@ function pick(e) {
   const hitsP = iconsOnTop(visibleHits(r.intersectObjects(proxies.children, true), !lkPicking)), hitsW = visibleHits(r.intersectObjects(world.children, true), !lkPicking);
   const hp = hitsP[0], hw = hitsW[0];
   if (!lkPicking && e.altKey && e.ctrlKey && !e.shiftKey) return void lightsHereAt(e, hw, r.ray.direction.clone()).catch((err) => log(err.message, 'bad'));
-  if (!lkPicking && (e.altKey || surfaceTools.mode)) return surfaceTools.pick(hw, e.shiftKey);
+  if (!lkPicking && (e.altKey || surfaceTools.mode)) {
+    // a block not built yet, in front of the walls: it has no faces to pick, its Inspector has its texture
+    const own = visibleHits(r.intersectObjects(proxies.children, true)).find((h) => h.object.userData.box && !h.object.userData.box.hole);
+    if (own && !e.shiftKey && (!hw || own.distance < hw.distance - .1)) {
+      let o = own.object; while (o.parent !== proxies) o = o.parent;
+      surfaceTools.clear(); select(o);
+      status('A new block: its texture is here in the Inspector. After a Rebuild each of its faces can be edited on its own.');
+      return;
+    }
+    return surfaceTools.pick(hw, e.shiftKey);
+  }
   if (lkPicking) {                          // an interaction waits for its object (or a place)
     let o = null;
     if (hp && (!hw || hp.distance <= hw.distance + 4)) { o = hp.object; while (o.parent !== proxies) o = o.parent; }
@@ -4564,8 +4643,11 @@ function pickUnder(e, hitsP, hitsW) {
   const i = e.inside ? (stack[0]?.startsWith('n:') ? 1 : 0) : pickCycle.next([e.clientX, e.clientY], stack, current, e.timeStamp);
   const key = stack[i];
   if (sel.length === 1 && key === sel[0]) return;      // already it (a double click's second click): left as it is
+  surfaceTools.remember(hitsW);                        // its Inspector offers the texture of the wall clicked
   if (key) specSelect(key); else select(null);
-  if (stack.length > 1) status(`Under the pointer, ${i + 1} of ${stack.length}: ${key ? keyLabel(key)[0] : "the map's walls (nothing selected)"}. Click again for the next.`);
+  const wall = surfaceTools.faceAt(hitsW[0]) ? ' Alt+click edits the texture of the wall, floor or ceiling here.' : '';
+  if (stack.length > 1) status(`Under the pointer, ${i + 1} of ${stack.length}: ${key ? keyLabel(key)[0] : "the map's walls (nothing selected)"}. Click again for the next.${wall}`);
+  else if (!key && wall) status(wall.trim());
 }
 // Unity's Select under cursor (Ctrl+right click, or the item of the right-click menu): everything under the
 // pointer that can be picked, nearest first; a click selects it alone, Shift+click adds it or takes it away
@@ -4662,7 +4744,7 @@ function pickables() {
   return [...proxies.children, ...Object.values(structures).filter(st => liveStruct(st.obj)).map(st => st.obj)]
     .filter((q) => canGroup(q) && q.visible && !objectLocked(q));
 }
-// Edit > Select all (Ctrl+A) and Invert selection (Ctrl+I), as Unity's: of what can be picked
+// Edit > Select > Select all (Ctrl+A) and Invert selection (Ctrl+I), as Unity's: of what can be picked
 function selectAll() {
   const list = pickables();
   setMulti(list);
@@ -4733,6 +4815,12 @@ function select(p, keepInspector = false) {
   window.dispatchEvent(new CustomEvent('deusedix:selection'));
 }
 
+// Move, Rotate or Scale chosen (W, E, R, the toolbar): one tool at a time, so the Slip tool and Face selection end
+function chooseTool(m) {
+  slipTool?.end();
+  if (surfaceTools.mode) surfaceTools.exit();
+  setMode(m);
+}
 function setMode(m) {
   if (selected && !requireUnlocked()) return;
   if (m === 'scale' && selected && !canScale(selected)) {
@@ -5087,7 +5175,7 @@ function turnBack(o) {
   moving.turned = false;
 }
 
-// ---- Grid (as Unity's): Edit > Push to grid (Ctrl+\), Ctrl+[ / Ctrl+] for the grid step, the 3D view's grid
+// ---- Grid (as Unity's): Edit > Grid > Push to grid (Ctrl+\), Ctrl+[ / Ctrl+] for the grid step, the 3D view's grid
 // (view-grid.js; the toolbar's button, View > Grid)
 // a step of the toolbar (the grid's, 'move', or the turns', 'rotate'), kept in Settings
 function setGridStep(kind, v) {
@@ -6562,11 +6650,16 @@ async function paintParticles(a, hex) {
 // the Particles section of its Properties: the settings that matter, by name, each a field; the preview's own switch
 function particleSection(a, redraw) {
   const d = particleDefaultsOf(a.cls), s = particleSettingsOf(a), fields = fieldsOf(d.props, a.cls), read = particleRead(a);
-  let h = '<div class="hint" style="margin:2px 0">The cyan arrow is the way the particles are thrown: turn it with E, Rotation and Pitch. The preview plays while it is selected; it follows the game\'s rules closely, Rebuild and Play show it for sure.</div>';
-  const heads = { hurt: 'Damage', switch: 'Switching on and off' };
+  let h = '<div class="hint" style="margin:2px 0">Thrown along the cyan arrow: turn it with E. The preview is close to the game; Rebuild and Play show it for sure.</div>';
+  // the settings few effects need are folded on their own: open when this one uses them
+  const heads = { hurt: ['Damage', +s.FxDamage > 0], switch: ['Switching on and off', !s.bFxStartOn || +s.FxOnTime > 0 || !!s.bFxToggle] };
   let group = '';
   for (const f of fields) {
-    if ((f.group || '') !== group) { group = f.group || ''; if (heads[group]) h += `<div class="cat" style="margin-top:6px">${heads[group]}</div>`; }
+    if ((f.group || '') !== group) {
+      if (heads[group]) h += '</div></details>';
+      group = f.group || '';
+      if (heads[group]) h += inspectorSectionStart('particles-' + group, ...heads[group]);
+    }
     const own = read(f.key) !== undefined, v = s[f.key];
     const title = escapeHtml(f.tip + (own ? '' : ' (the class\'s own value)'));
     if (f.type === 'bool') h += `<div class="row"><label style="width:auto" title="${title}"><input type="checkbox" data-pt="${f.key}" ${v ? 'checked' : ''}> ${escapeHtml(f.label)}</label></div>`;
@@ -6575,10 +6668,11 @@ function particleSection(a, redraw) {
       h += `<div class="row"><label title="${title}">${escapeHtml(f.label)}</label><input data-pt="${f.key}" list="texlist" value="${escapeHtml(String(v || '').split('.').pop())}" title="${escapeHtml(v || '')}" style="flex:1;min-width:0"></div>`;
       // its colour: a texture of the map's own, the game's still smoke or glow in that colour (particle-colour.js)
       const col = particleColourOf(v), look = particleLookOf(v);
-      h += `<div class="row"><label title="Any colour: the particles become a texture of the map's own, the game's smoke (or the glow of a spark) in that colour">Colour</label><input type="color" data-ptc value="${col ? col.hex : '#ffffff'}" style="width:44px;padding:0"><span class="hint" style="flex:1;min-width:0;margin:0 4px">${col ? escapeHtml(PARTICLE_LOOKS[col.look].label) : 'as the texture'}</span>${col ? `<button type="button" data-ptc-off title="Back to the game's ${look === 'spark' ? 'sparks' : 'smoke'}, as its texture is">×</button>` : ''}</div>`;
+      h += `<div class="row" style="flex-wrap:wrap"><label title="Any colour: the particles become a texture of the map's own, the game's smoke (or the glow of a spark) in that colour">Colour</label><input type="color" data-ptc value="${col ? col.hex : '#ffffff'}" style="width:44px;padding:0"><span class="hint" style="flex:1 1 80px;margin:0 4px">${col ? escapeHtml(PARTICLE_LOOKS[col.look].label) : 'as the texture'}</span>${col ? `<button type="button" data-ptc-off title="Back to the game's ${look === 'spark' ? 'sparks' : 'smoke'}, as its texture is">×</button>` : ''}</div>`;
     }
     else h += `<div class="row"><label title="${title}">${escapeHtml(f.label)}</label><input type="range" data-ptr="${f.key}" min="${f.min}" max="${Math.min(f.max, f.key === 'ejectSpeed' ? 600 : f.key === 'riseRate' ? 300 : f.max)}" step="${f.step}" value="${v}" style="flex:1;min-width:0"><input type="number" data-pt="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" style="width:64px"></div>`;
   }
+  if (heads[group]) h += '</div></details>';
   if (!fields.some((f) => f.own)) h += `<div class="row"><button type="button" data-ptx="upgrade" title="Replace with... UCParticles: the same particles, which can also hurt, start off, be switched on and off by an interaction and stay on for a while">Make it able to hurt and switch on/off</button></div>`;
   h += `<div class="row"><button type="button" data-ptx="save" title="Keep these settings as an effect of your own, in Objects > Effects of this project">Save as my effect…</button></div>`;
   if (!d.props) h += `<div class="hint" style="margin:2px 0">${d.failed ? 'The class could not be read from the game: every setting is offered, with the usual defaults.' : 'Reading the class from the game…'}</div>`;
@@ -7478,7 +7572,7 @@ function pasteLegacyClipboard() {
 $('#paste').onclick = pasteClipboard;
 
 // ---------------------------------------------------------------- UnrealEd's clipboard (T3D text)
-// Edit > Copy as T3D: the selection on the system clipboard as UnrealEd's Edit > Paste takes it (and copied for the
+// Edit > Copy and paste special > Copy as T3D: the selection on the system clipboard as UnrealEd's Edit > Paste takes it (and copied for the
 // editor too, so Ctrl+V here still pastes it whole). What UnrealEd's Edit > Copy put there comes in with Edit > Paste
 // T3D or Ctrl+V: brushes as blocks, actors as objects, at their places in its map (editor/t3d_clipboard.py).
 const isT3D = (text) => /^\s*Begin (Map|Actor)\b/.test(text || '');
@@ -7540,7 +7634,7 @@ for (const [kind, run] of [['copy', copySelected], ['cut', cutSelected]]) docume
   if (clipboardKey !== kind) return;
   clipboardKey = null;
   e.preventDefault();
-  if (selected) e.clipboardData.setData('text/plain', 'DeusEdix: copied in the map editor (Edit > Copy as T3D copies for UnrealEd)');
+  if (selected) e.clipboardData.setData('text/plain', 'DeusEdix: copied in the map editor (Edit > Copy and paste special > Copy as T3D copies for UnrealEd)');
   run();
 });
 document.addEventListener('paste', (e) => {
@@ -10246,7 +10340,7 @@ function goToView(n) {
   wake();
   status(`View ${n}.`);
 }
-// Edit > Previous / Next selection (Ctrl+Shift+[ and ], the arrows of the 3D view's toolbar): the last 50
+// Edit > Select > Previous / Next selection (Ctrl+Shift+[ and ], the arrows of the 3D view's toolbar): the last 50
 // selections of this map, as Unity's (selection-tools.js)
 const selectionHistory = createSelectionHistory();
 const liveKey = (k) => (k.startsWith('n:') ? !!nestById(k.slice(2)) : !!objOf(k));
@@ -11440,10 +11534,9 @@ function previewPropertySlider(p) {
   showSoundRange(p);
   refreshLampNotes(p.userData.actor);       // a lamp's notes as its Period, Phase or Brightness is now (dragged too)
   if (p.userData.kind !== 'light') return;
-  // the colour row's swatch and hint: the Properties' own values, as the sliders under them (not All properties')
-  const l = liveLight(p.userData.actor, actorProp), color = $('#details [data-light-color]'), hint = $('#details [data-light-hint]');
+  // the colour row's swatch: the Properties' own values, as the sliders under them (not All properties')
+  const l = liveLight(p.userData.actor, actorProp), color = $('#details [data-light-color]');
   if (color) color.value = lightHex(l);
-  if (hint) hint.textContent = `brightness ${l.b}, radius ${l.radius}`;
 }
 function finishPropertySlider(cancel = false) {
   const d = propertySlider;
@@ -11499,11 +11592,14 @@ function scriptingTagOf(a) { return a ? scriptTag(a,edits,tagDescription,bakedOb
 function scriptTagHtml(a) {
   const own=edits.objectTags?.[a.name] || bakedObjectTags[a.name], legacy=originalTag(tagDescription(a));
   const mode=own?.mode === 'manual' ? 'Custom' : (!own || own.mode === 'original') && legacy ? 'Original' : 'Auto';
-  return inspectorSection('scripting-tag','Scripting tag',`<div class="row" style="flex-wrap:wrap"><label for="scriptingtag" style="width:auto">Tag</label><input id="scriptingtag" aria-label="Scripting tag" value="${escapeHtml(scriptingTagOf(a))}" maxlength="64" style="flex:1 1 100px;min-width:80px" title="Typing a tag makes it manual; colour and attitude changes will not replace it."><span data-script-tag-mode class="hint">${mode}</span><button data-script-tag-auto title="Follow the object's colour, type or attitude" ${mode === 'Auto' ? 'disabled' : ''}>Auto</button>${legacy && own ? '<button data-script-tag-original title="Use the original tag for new scripting rules again">Original</button>' : ''}</div>`,true);
+  return inspectorSection('scripting-tag','Scripting tag',`<div class="row" style="flex-wrap:wrap"><label for="scriptingtag" style="width:auto">Tag</label><input id="scriptingtag" aria-label="Scripting tag" value="${escapeHtml(scriptingTagOf(a))}" maxlength="64" style="flex:1 1 100px;min-width:80px" title="Typing a tag makes it manual; colour and attitude changes will not replace it."><span data-script-tag-mode class="hint" ${mode === 'Auto' ? 'hidden' : ''}>${mode}</span><button data-script-tag-auto title="Follow the object's colour, type or attitude" ${mode === 'Auto' ? 'disabled' : ''}>Auto</button>${legacy && own ? '<button data-script-tag-original title="Use the original tag for new scripting rules again">Original</button>' : ''}</div>`,false,scriptingTagOf(a));
 }
 function updateScriptTagField(a) {
   const input=$('#scriptingtag');
-  if (input && (edits.objectTags?.[a.name] || bakedObjectTags[a.name])?.mode !== 'manual' && document.activeElement !== input) input.value=scriptingTagOf(a);
+  if (input && (edits.objectTags?.[a.name] || bakedObjectTags[a.name])?.mode !== 'manual' && document.activeElement !== input) {
+    input.value=scriptingTagOf(a);
+    const now=$('#details [data-inspector-section="scripting-tag"] [data-section-now]'); if (now) now.textContent=input.value;
+  }
 }
 function wireScriptTag(a,p,redraw) {
   const input=$('#scriptingtag'); if (!input) return;
@@ -12580,7 +12676,7 @@ async function fillPaths() {
   navLayers();
   const msg = `Fill AI paths: ${r.added.length} path node${r.added.length > 1 ? 's' : ''} added`
     + (r.bridges ? ` (${r.bridges} of them join groups of points apart to the main network)` : '')
-    + '; the walkable area counts them already. Rebuild (or Map > Rebuild AI paths) links them; Ctrl+Z takes them all away. '
+    + '; the walkable area counts them already. Rebuild (or Map > Rebuild only > AI paths) links them; Ctrl+Z takes them all away. '
     + 'After the rebuild, Fill AI paths again joins what the game left apart.'
     + (r.full ? ' It stopped at the most it adds in one go: run it again after the rebuild.' : '')
     + (r.apart ? ` ${r.apart} group${r.apart > 1 ? 's' : ''} of path points could not be joined: the game does not link them there (steep stairs, a ledge).` : '');
@@ -13024,20 +13120,18 @@ function editTexts(a, fn) {
 }
 
 // The Inspector keeps existing fields and handlers inside native, keyboard-accessible foldouts.
-const inspectorFolds = (() => { try { const value = JSON.parse(localStorage.getItem('deusedix.inspector.folds') || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } })();
-function inspectorSectionStart(key, title, open = false) {
-  const expanded = Object.hasOwn(inspectorFolds, key) ? inspectorFolds[key] : open;
-  return `<details class="inspector-section" data-inspector-section="${escapeHtml(key)}" ${expanded ? 'open' : ''}><summary>${escapeHtml(title)}</summary><div class="inspector-section-body">`;
+// open: how it is until the user chooses (inspector-folds.js); now: what it holds, read in its title while it is folded
+const inspectorFolds = createFolds(localStorage);
+function inspectorSectionStart(key, title, open = false, now = '') {
+  const drawn = inspectorFolds.open(key, open) ? 'open' : '';
+  return `<details class="inspector-section" data-inspector-section="${escapeHtml(key)}" data-drawn="${drawn}" ${drawn}><summary>${escapeHtml(title)}${now ? `<small data-section-now>${escapeHtml(now)}</small>` : ''}</summary><div class="inspector-section-body">`;
 }
-function inspectorSection(key, title, body, open = false) { return inspectorSectionStart(key, title, open) + body + '</div></details>'; }
+function inspectorSection(key, title, body, open = false, now = '') { return inspectorSectionStart(key, title, open, now) + body + '</div></details>'; }
 function wireInspectorSections(root) {
   for (const section of root.querySelectorAll('details.inspector-section')) {
     if (section.dataset.foldWired) continue;
     section.dataset.foldWired = '1';
-    section.addEventListener('toggle', () => {
-      inspectorFolds[section.dataset.inspectorSection] = section.open;
-      try { localStorage.setItem('deusedix.inspector.folds', JSON.stringify(inspectorFolds)); } catch { /* optional preference */ }
-    });
+    section.addEventListener('toggle', () => inspectorFolds.toggled(section));
   }
 }
 function inspectorObjectControls(p) {
@@ -13051,7 +13145,7 @@ function inspectorObjectControls(p) {
   while (box.firstChild) fields.appendChild(box.firstChild);
   const bar = document.createElement('div');
   bar.className = 'inspector-state';
-  bar.innerHTML = `${a ? `<label title="Include this object in the game after Rebuild. Its settings are kept while disabled."><input type="checkbox" data-game-enabled ${edits.disabled?.[a.name] ? '' : 'checked'} ${locked ? 'disabled' : ''}> Enabled in game</label>` : '<span class="hint">Scene controls</span>'}
+  bar.innerHTML = `${a ? `<label title="Include this object in the game after Rebuild. Its settings are kept while disabled."><input type="checkbox" data-game-enabled ${edits.disabled?.[a.name] ? '' : 'checked'} ${locked ? 'disabled' : ''}> Enabled<span> in game</span></label>` : '<span class="hint">Scene<span> controls</span></span>'}
     <button type="button" class="hstate" data-inspector-eye aria-label="${hidden ? 'Show in Scene' : 'Hide in Scene'}" title="${hidden ? 'Show in Scene (and reveal hidden parents)' : 'Hide in Scene only; stays in game'}" aria-pressed="${hidden}">${ICON[hidden ? 'eyeoff' : 'eye']}</button>
     <button type="button" class="hstate" data-inspector-lock aria-label="${own ? 'Unlock selection' : 'Lock selection'}" title="${own ? 'Unlock selection' : 'Lock selection against accidental edits'}" aria-pressed="${own}">${ICON[own ? 'lock' : 'unlock']}</button>
     ${targets.some((m) => m.userData.actor) ? `<button type="button" class="hstate" data-inspector-props aria-label="Properties menu" title="Properties: copy, paste, reset to the class defaults, presets">${ICON.more}</button>` : ''}`;
@@ -13091,7 +13185,7 @@ const INSPECTOR_LABELS = { Tag: 'Engine tag (legacy)', KeyIDNeeded: 'Key ID', bP
 
 // a group of the Properties as a foldout: Tags & events, sounds, inventory and health folded at first
 function groupSectionStart(group) {
-  return inspectorSectionStart(group, group === 'Links' ? 'Tags & events' : group, !['Links', 'Sound', 'Door sounds', 'Inventory', 'Health'].includes(group));
+  return inspectorSectionStart(group, group === 'Links' ? 'Tags & events' : group, !['Links', 'Sound', 'Door sounds', 'Inventory', 'Health', 'Texture panning'].includes(group));
 }
 // the Properties of a class (editor/props.py fields_for), asked the first time
 async function classFields(cls) {
@@ -13171,15 +13265,22 @@ function drawProps(p, fields, box) {
   }
   const lk = lkSummary(a, redraw);         // the rules are edited in the Logic window (List, Graph)
   wires.push(lk.wire);
+  let part = null;                          // the part of the section folded on its own (inspector-folds.js PARTS)
   fields.forEach((f, k) => {
     if (f.kind === 'mesh') return; // One shared appearance control for all mesh actors.
     if (!shapeField(a, f)) return;
     const nextGroup = inspectorFieldGroup(f);
     if (nextGroup !== group) {
-      if (group) html += '</div></details>';
-      group = nextGroup;
+      if (group) html += '</div></details>' + (part ? '</div></details>' : '');
+      group = nextGroup; part = null;
       html += groupSectionStart(group);
       if (group === 'Phases' && a.cls === 'UCBPhases') { html += missionRowHtml(a); wires.push(() => wireMissionRow(a, p, redraw)); }
+    }
+    const nextPart = partOf(group, f.prop);
+    if (nextPart && nextPart !== part) {
+      if (part) html += '</div></details>';
+      part = nextPart;
+      html += inspectorSectionStart(part.key, part.title, partOpen(part, fields, (x) => propShown(x.kind, propValue(a, x))));
     }
     const id = 'pp' + k, tip = f.help ? ` title="${escapeHtml(f.help)}"` : '';
     const label = INSPECTOR_LABELS[f.prop] || f.label;
@@ -13237,8 +13338,7 @@ function drawProps(p, fields, box) {
     } else if (f.kind === 'lightcolor') {
       // the colour of the light: UnrealEd's hue (0-255) and saturation (0 = full colour, 255 = white), the Properties' own
       const l = liveLight(a, actorProp), hex = lightHex(l);
-      html += `<div class="row">${lab}<input type="color" data-light-color id="${id}c" value="${hex}" title="pick the colour (sets Hue and Saturation)" style="width:46px;height:28px;padding:1px">
-        <span class="hint" data-light-hint style="margin:0">brightness ${l.b}, radius ${l.radius}</span></div>
+      html += `<div class="row">${lab}<input type="color" data-light-color id="${id}c" value="${hex}" title="pick the colour (sets Hue and Saturation)" style="flex:1;min-width:40px;height:24px;padding:1px"></div>
         <div class="row slider-row"><label for="${id}" style="width:auto;min-width:96px" data-prop="${escapeHtml(f.prop)}">Hue</label><input type="range" id="${id}" aria-label="Hue" min="0" max="255" value="${l.hue}" style="flex:1;min-width:0;padding:0;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"><input ${numberField(true)} id="${id}n" aria-label="Hue value" min="0" max="255" value="${l.hue}" style="width:58px"></div>`;
       wires.push(() => {
         const r = $('#' + id), n = $('#' + id + 'n'), c = $('#' + id + 'c');
@@ -13505,7 +13605,7 @@ function drawProps(p, fields, box) {
     // a lamp's notes about this property, in a box of their own that is there even while it has none (refreshLampNotes)
     if (NOTE_PROPS.includes(f.prop)) html += `<div data-lamp-note="${f.prop}" data-lamp="${escapeHtml(a.name)}">${lampNoteHtml(notes, f.prop)}</div>`;
   });
-  if (group) html += '</div></details>';
+  if (group) html += '</div></details>' + (part ? '</div></details>' : '');
   html += lk.html;
   if (isEffectPoint(a)) {
     const fx = fxPointSection(a, redraw);
@@ -14825,7 +14925,7 @@ function lkActHtml(l, step, num, pad) {
   if (x.verb === 'key') h += row(`<label style="width:auto">called</label>${arg('a', 'Key to the vault')}`);
   if (x.verb === 'attack' || x.verb === 'hostile') h += row(`<label style="width:auto" title="Their friends do not join in (nor defend them when the player fights back)"><input type="checkbox" data-lkalone="${j}" ${x.a === 'alone' ? 'checked' : ''}> alone (their faction stays out of it)</label>`);
   if (x.verb === 'goto' || x.verb === 'run') h += row(`<span class="hint" style="margin:0;flex:1">to ${x.at ? escapeHtml(lkPointName(x.at) || x.at.map((v) => Math.round(v)).join(', ')) : '?'}</span><button data-lkat="${j}" title="Pick a place from a list, or click the floor where they go">pick</button>`)
-    + row(`<label style="width:auto" title="The way a man would walk, on the walkable area (View > Walkable area), without path nodes; it goes into the map at Rebuild. Off: on the AI paths, as the game's characters go"><input type="checkbox" data-lknav="${j}" ${x.nav ? 'checked' : ''}> on the walkable area</label>`);
+    + row(`<label style="width:auto" title="The way a man would walk, on the walkable area (View > AI paths > Walkable area), without path nodes; it goes into the map at Rebuild. Off: on the AI paths, as the game's characters go"><input type="checkbox" data-lknav="${j}" ${x.nav ? 'checked' : ''}> on the walkable area</label>`);
   if (x.verb === 'explode') h += row(`<label style="width:auto">damage</label><input type="number" data-lkarg="${j}" data-k="a" value="${+x.a || 0}" min="0" style="width:60px"><label style="width:auto">radius</label><input type="number" data-lkarg="${j}" data-k="b" value="${+x.b || 256}" min="16" step="16" style="width:64px">`);
   if (x.verb === 'sound') {
     h += row(`<span class="hint" style="margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(x.a || '')}">${escapeHtml(x.a ? x.a.split('.').slice(1).join(' · ') : '(no sound)')}</span>${x.a ? `<button data-lkplay="${j}" title="Listen">▶</button>` : ''}<button data-lksnd="${j}">Choose...</button>`);
@@ -16437,7 +16537,8 @@ function renderLogic() {
   const list = lkList();
   const groups = new Map();
   for (const l of list) { if (l.otherwiseOf && lkGet(l.otherwiseOf)) continue; const k = !l.src || l.when === 'start' || l.when === 'keypress' ? '' : l.src; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); }
-  let h = `<div class="row"><b style="flex:1">Logic · ${escapeHtml(mapName)}</b><button id="lgstart">+ When the map starts</button><button id="lgkey" title="A key the player presses (in Play)">+ When the player presses a key</button>${lkWorldAddHtml('id="lgworld"')}<button id="lgclose">Close</button></div>
+  let h = `<div class="row"><b style="flex:1">Logic · ${escapeHtml(mapName)}</b><button id="lgclose">Close</button></div>
+    <div class="row window-adds"><button id="lgstart">+ When the map starts</button><button id="lgkey" title="A key the player presses (in Play)">+ When the player presses a key</button>${lkWorldAddHtml('id="lgworld"')}</div>
     <div class="hint" style="margin:2px 0 8px">Every interaction of the map: <i>when</i> something happens, <i>then</i> what happens, each after its seconds. Make them in the Properties of an object (<b>+ When it...</b>, or <b>🔗 Connect to...</b> and click another object); no Tag or Event to write. <b>Rebuild</b> puts them in the game.</div>`;
   if (!list.length) h += '<div class="hint">No interactions yet. Select a button, a door, a keypad, a zone, a character... and use <b>🔗 Connect to...</b> in its Properties.</div>';
   for (const [k, ls] of groups) {
@@ -16928,7 +17029,7 @@ async function openMapSettings() {
     <div class="row"><label style="width:120px">Brightness</label><input type="range" id="msamb" min="0" max="64" value="${Math.min(64, amb.AmbientBrightness)}" style="flex:1;padding:0"><span id="msambv" style="width:28px">${amb.AmbientBrightness}</span></div>
     <div class="row"><label style="width:120px">Colour</label><input type="color" id="mscol" value="${hex}" style="width:46px;height:28px;padding:1px"><span class="hint" style="margin:0 0 0 8px">0 = dark; Deus Ex maps use 0-20</span></div>
     <b>Characters</b>
-    <div class="row"><label style="width:auto" title="The walkable area (View > Walkable area) goes into the map at every Rebuild, for Tools > Scripts (class'UCNavRoute'.static.Send, UCNavMesh.Route). Walk / Run to a place 'on the walkable area' puts it there anyway"><input type="checkbox" id="msnav" ${lv.navmesh ? 'checked' : ''}> walkable area in the game (for scripts)</label></div>`;
+    <div class="row"><label style="width:auto" title="The walkable area (View > AI paths > Walkable area) goes into the map at every Rebuild, for Tools > Scripts (class'UCNavRoute'.static.Send, UCNavMesh.Route). Walk / Run to a place 'on the walkable area' puts it there anyway"><input type="checkbox" id="msnav" ${lv.navmesh ? 'checked' : ''}> walkable area in the game (for scripts)</label></div>`;
   $('#msclose').onclick = () => { playMusic(null); mapBox.style.display = 'none'; };
   wireProjectPlayer(mapBox, playerCatalog, api);
   $('#msamb').oninput = () => { $('#msambv').textContent = $('#msamb').value; };
@@ -17020,7 +17121,7 @@ function inspectorPrimaryActions(p) {
   const button = (id, icon, label, description) => `<button type="button" id="${id}" class="inspector-primary ${icon}" aria-label="${label}" title="${description}">${ICON[icon]}</button>`;
   const dialogue = a.talker !== false && (d.kind === 'pawn' || d.kind === 'prop')
     ? button('bstory', 'talk', 'Dialogue', 'Dialogue — write or edit this object’s conversations') : '';
-  const connect = button('lkconnect', 'connect', 'Connect', 'Connect — choose another object to create an interaction') + `<button type="button" id="lkconnectarea" class="inspector-primary connect" aria-label="Connect within radius" title="Connect within radius — select a group" style="width:18px;min-width:18px">⌄</button>`;
+  const connect = button('lkconnect', 'connect', 'Connect', 'Connect — choose another object to create an interaction') + `<button type="button" id="lkconnectarea" class="inspector-primary connect" aria-label="Connect within radius" title="Connect within radius — select a group" style="width:18px;min-width:18px"><svg viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>`;
   return `<div class="inspector-primary-actions" role="group" aria-label="Object actions">${isCharacter(a) ? dialogue + connect : connect + dialogue}</div>`;
 }
 // a number of the Transform: a field that takes maths (number-expr.js, worked out below)
@@ -17635,7 +17736,7 @@ async function renderMulti(ms) {
   for (const w of wires) w(box);
 }
 
-// ---- The object tables (object-table.js, object-table-view.js), as Unity's Light Explorer: Window > Lights table,
+// ---- The object tables (object-table.js, object-table-view.js), as Unity's Light Explorer: Window > Tables > Lights table,
 // Doors table, Characters table. A property's cell is the Inspector's field of several objects (propRows), here for
 // its row, or for every selected row that has it: one Ctrl+Z. The columns the editor works out are these:
 const TABLE_CELLS = {                     // column key -> its cell for an object (null: it has none)
@@ -17705,7 +17806,7 @@ const objectTables = createObjectTables({ escapeHtml, status, rows: tableRows, w
   frame: (name) => { const p = proxyOf(name); if (p) { select(p); focusSelected(); } } });
 
 // ---- Copy and paste of properties, Reset and presets (prop-sets.js), as Unity's component menu: ⋮ in the Inspector's
-// bar (the eye's and the padlock's), right click on a section's title or on a field, Edit > Copy properties and Paste
+// bar (the eye's and the padlock's), right click on a section's title or on a field, Edit > Copy and paste special > Copy properties and Paste
 // properties. A paste, a preset or a reset lists what it changes first, ticked (Tag, Event and the conversation name
 // not: they stay each object's own unless ticked), then writes it, one Ctrl+Z. Presets are kept in the project.
 let propClip = null;                     // Copy properties, or a section's Copy: {set, what (as the menus say it), of (the object)}
@@ -17726,6 +17827,11 @@ function propState(a, rawNames = null) {
 // properties (what was set there); null: not a section of properties
 function sectionOf(a, key) {
   if (key === 'allprops') return { raw: true };
+  const part = PARTS.find((x) => x.key === key);
+  if (part) {                              // a part of a section folded on its own
+    const keys = [...(sectionOf(a, part.of)?.keys || [])].filter((k) => part.props.has(baseOf(k)));
+    return keys.length ? { keys: new Set(keys) } : null;
+  }
   const keys = key === 'movement' ? (isCharacter(a) ? MOVEMENT : [])
     : [...classKeys(propSchema[a.cls] || [])].filter(([, k]) => inspectorFieldGroup(k.field) === key).map(([k]) => k);
   return keys.length ? { keys: new Set(keys) } : null;
@@ -17759,7 +17865,7 @@ function copyProps(p, section = null) {
   const a = p.userData.actor, s = section && sectionOf(a, section.key), o = propState(a);
   propClip = { set: s?.raw ? rawSet(o) : copySet(o, s?.keys || null), what: section ? section.title : 'properties', of: a.name };
   const n = Object.keys(propClip.set.props).length + Object.keys(propClip.set.raw).length;
-  status(`${objName(a.name)}: ${propClip.what} copied (${n} values). Paste them on other objects: ⋮ in the Inspector, right click a section's title, or Edit > Paste properties.`, 'ok');
+  status(`${objName(a.name)}: ${propClip.what} copied (${n} values). Paste them on other objects: ⋮ in the Inspector, right click a section's title, or Edit > Copy and paste special > Paste properties.`, 'ok');
 }
 // Copy value: a field's values (one for each of its keys) with what Paste value matches in a field like it
 // (prop-sets.js fieldPaste: its property, kind, declaration, a choice's options)
@@ -17884,14 +17990,14 @@ async function openPropsMenu(p, button) {
     { label: 'Presets…', off: !presets.length, run: () => managePresets(targets) },
   ]);
 }
-// Edit > Copy properties and Paste properties...: of the selection (its class's Properties read first, as ⋮ does)
+// Edit > Copy and paste special > Copy properties and Paste properties...: of the selection (its class's Properties read first, as ⋮ does)
 async function copySelectionProps() {
   if (!selected?.userData.actor) { status('Copy properties: select one object first.', 'warn'); return; }
   const [one] = await propTargets(selected);
   if (one) copyProps(one);
 }
 async function pasteSelectionProps() {
-  if (!propClip) { status('Paste properties: copy the properties of an object first (⋮ in the Inspector, or Edit > Copy properties).', 'warn'); return; }
+  if (!propClip) { status('Paste properties: copy the properties of an object first (⋮ in the Inspector, or Edit > Copy and paste special > Copy properties).', 'warn'); return; }
   const targets = selected ? await propTargets(selected) : [];
   if (!targets.length) { status('Paste properties: select the objects to paste them on.', 'warn'); return; }
   await pasteClip(targets);
@@ -17989,6 +18095,7 @@ function showDetails(live, view = null) {
   if (!live && cancelNumberScrub) cancelNumberScrub();
   const p = inspectedObject(), el = $('#details');
   if (!live && !view) { clearLinks(); disposeGroup(routeLines); }      // the lines of the panel's object
+  if (!p && surfaceTools.mode && !view) { el.innerHTML = '<div class="hint inspector-empty">Click a wall, a floor or a ceiling to change its texture.<br>Shift+click adds more.<br>Q or Esc: back to objects</div>'; return; }
   if (!p) { el.innerHTML = '<div class="hint inspector-empty">Select an object to edit it.<br>Right-click for actions.<br>RMB + WASD: fly · Ctrl+click: multiselect</div>'; return; }
   if (p === groupPivot) {
     if (live) return;
@@ -18150,7 +18257,7 @@ function showDetails(live, view = null) {
         <option value="hole" ${b.hole && !b.water ? 'selected' : ''}>Hole</option>
         <option value="mover" ${b.mover ? 'selected' : ''}>Moving block</option>
         <option value="water" ${b.water ? 'selected' : ''}>Water</option><option value="portal" ${b.portal ? 'selected' : ''}>Zone portal</option><option value="climb" ${b.climb ? 'selected' : ''}>Climbable area (ladder)</option></select></div>
-      ${(() => { const o = buildOrder(b); return `<div class="row"><label title="Blocks are built in this order, as UnrealEd builds its brushes: a hole cuts the solid blocks built before it, a solid block fills the holes before it">Build order</label><span class="hint" style="margin:0 6px 0 0">${o.at} of ${o.of}</span><button id="bfirst" ${o.at === 1 ? 'disabled' : ''}>To first</button><button id="blast" ${o.at === o.of ? 'disabled' : ''}>To last</button></div>`; })()}
+      ${(() => { const o = buildOrder(b); return `<div class="row build-order"><label title="Blocks are built in this order, as UnrealEd builds its brushes: a hole cuts the solid blocks built before it, a solid block fills the holes before it">Build order</label><span class="hint" style="margin:0 6px 0 0">${o.at} of ${o.of}</span><span class="row-pair"><button id="bfirst" ${o.at === 1 ? 'disabled' : ''}>To first</button><button id="blast" ${o.at === o.of ? 'disabled' : ''}>To last</button></span></div>`; })()}
       ${b.water ? `<div class="row"><label>Liquid</label><select id="bliquid" style="flex:1;min-width:0">${Object.entries(LIQUIDS).map(([k, l]) => `<option value="${k}" ${k === (b.water.kind || 'water') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="row"><label title="Units under the top of the block">Surface</label><input type="number" id="bbelow" value="${b.water.below ?? 16}" step="4" style="width:70px"><span class="hint" style="margin:0">under the top</span></div>
         <div class="row"><label style="width:auto" title="Off: the water fills a basin the map already has (its block shows where)"><input type="checkbox" id="bcarve" ${b.hole ? 'checked' : ''}> cut a pool into the floor</label></div>
@@ -18723,6 +18830,9 @@ const MOVE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyQ: 'q', KeyE: 'e' 
 // Previous / Next selection: Ctrl+Shift and the two keys right of P, by their place (è and + on an Italian keyboard),
 // by the key itself when the input gives no place (an on-screen keyboard)
 const SELECTION_STEPS = { BracketLeft: -1, BracketRight: 1, '[': -1, ']': 1 };
+// before the 3D view's own Esc: the window in front closes, unless a tool or a drag has the Esc
+window.addEventListener('keydown', (e) => closeOnEsc(e, { doc: document, busy: () => !!(viewClicksTaken() || cam.look || gameView?.active || projectHub?.visible
+  || textureTransfer?.engaged || propertySlider || inspectorDrag || cancelNumberScrub || document.querySelector('dialog[open]')) }));
 window.addEventListener('keydown', (e) => {
   if (!script || gameView?.active || projectHub?.visible || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && textureTransfer?.engaged) { e.preventDefault(); textureTransfer.cancel(); status('Texture placement cancelled.'); return; }
@@ -18792,9 +18902,9 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && k === 'f' && e.shiftKey !== e.altKey) { e.preventDefault(); if (e.shiftKey) alignWithView(); else moveToView(); return; }
   // Window > Maximize panel (Shift+Space), as Unity's: the panel under the pointer or the 3D view fills the editor
   if (k === ' ' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.target.isContentEditable) { e.preventDefault(); maximizePanel(); return; }
-  if (k === 'w') setMode('translate');
-  else if (k === 'e') setMode('rotate');
-  else if (k === 'r') setMode('scale');
+  if (k === 'w') chooseTool('translate');
+  else if (k === 'e') chooseTool('rotate');
+  else if (k === 'r') chooseTool('scale');
   else if (k === 'g') { snap = !snap; applySnap(); vpBar?.refresh(); status('grid snap ' + (snap ? 'on' : 'off')); }
   else if (k === 'end') placeSelected();
   else if (k === 'delete') { if (vertexEdit?.active) vertexEdit.deleteChosen(); else if (!selected && currentFolder()) deleteFolder(currentFolder()); else deleteSelected(); }
@@ -18816,8 +18926,8 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'p' && e.shiftKey) togglePilot();
   else if (k === 'p') togglePaths();
   else if (k === 'q') surfaceTools.toggle();
-  // Texture Slip (texture-slip-ui.js): at the face under the pointer, or once the pointer comes over a selected one
-  else if (k === 'y' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.isContentEditable) textureSlip.start(hoverAt);
+  // the Slip tool (texture-slip-tool.js) on or off; over a selected face its slip starts at once (texture-slip-ui.js)
+  else if (k === 'y' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.isContentEditable) slipTool.key(hoverAt);
   else if (k === 'b') startPlacing({ box: true, size: [128, 128, 16], tex: 'ClenGreyCncrt_A' }, $('#addbox'));
   else if (k === 'f' && e.shiftKey) alignViewToSelected();
   else if (k === 'f') focusSelected();
@@ -18972,7 +19082,9 @@ vpBar = createViewportToolbar({
   getLightMode: () => viewModes.mode || lightMode, setLightMode, viewModes: VIEW_MODES,
   getEffects: () => ({ on: effectsOn, shown: effectsShown() }), setEffects,
   getAudio: () => ({ on: sceneAudio.on }), setAudio,
-  getMode: () => tc.mode, setMode: (m) => setMode(m),
+  getMode: () => tc.mode, setMode: chooseTool,
+  getFaces: () => !!surfaceTools.mode, toggleFaces: () => surfaceTools.toggle(),
+  getSlip: () => slipTool.on, toggleSlip: () => slipTool.toggle(),
   getSnap: () => snap, setSnap: (on) => { snap = on; applySnap(); status('grid snap ' + (snap ? 'on' : 'off')); },
   getSteps: () => SNAP,
   setStep: setGridStep,
@@ -18981,8 +19093,6 @@ vpBar = createViewportToolbar({
   setNavLayer: (k) => (k === 'paths' ? togglePaths() : toggleNav()),
   testRoute: () => { if (!showPaths && !navView.on) togglePaths(true); $('#routebtn').click(); },
   fillPaths: () => fillPaths(),
-  stepSelection: (dir) => stepSelection(dir),
-  canStepSelection: (dir) => selectionHistory.canStep(script, dir, selKeys()),
   getSceneView: () => ({ isolated: sceneView.isolated, reveal: sceneView.reveal, hidden: eyeOffCount, canIsolate: !!selected,
     pilot: pilot ? viewLabel(pilot) : '', canPilot: !!selectionFront() }),
   togglePilot: () => togglePilot(),
@@ -19023,7 +19133,7 @@ window.addEventListener('keyup', (e) => { const m = MOVE[e.code]; if (m) cam.key
 function shortcutState() {
   return { map: !!script && !gameView?.active && !projectHub?.visible, fly: cam.look, pilot: !!pilot, aim: aimPicking,
     route: !!placing?.route, draw: placing?.draw || '', place: !placing ? '' : placing.box ? 'block' : 'object',
-    vertices: !!vertexEdit?.active, measure: !!measure?.active, faces: !!surfaceTools.mode, slip: !!textureSlip?.active,
+    vertices: !!vertexEdit?.active, measure: !!measure?.active, faces: !!surfaceTools.mode, slip: !!textureSlip?.active, slipTool: !!slipTool?.on,
     cutscene: !!window.__cutscene?.isOpen(), selected: !!selected, tool: tc.mode };
 }
 
@@ -19032,17 +19142,17 @@ function shortcutState() {
 function closeMap() { return !mapLoading && !waitsForRebuild('closing the map waits') && startScreen.closeMap(); }
 // for debugging from the browser console
 window.__editor = { standForIdle, scene, camera, cam, world, proxies, wake, renderer, SNAP, applySnap, placeSelected, mapPose,
-  get snapOn() { return snap; },                // Edit > Grid snap's tick (menubar.js)
+  get snapOn() { return snap; },                // Edit > Grid > Grid snap's tick (menubar.js)
   get mapZones() { return lkZones(); },          // the Story's conditions: "the player is in a zone" (story.js)
   undoLabel: (way) => menuLabel(undoHistory, way),     // Edit > Undo / Redo with the step's name (menubar.js)
   status,                                              // the status bar (menubar.js: Window > layouts, the menus' note)
-  setGizmo, get gizmo() { return { ...gizmo }; }, armAim,      // the toolbar's Center / Pivot and Global / Local (Settings); Edit > Aim at a point
+  setGizmo, get gizmo() { return { ...gizmo }; }, armAim,      // the toolbar's Center / Pivot and Global / Local (Settings); Edit > Align and place > Aim at a point
   get orthoViews() { return orthoViews; },
   get gameFov() { return { ...gameFov }; }, viewFov, applyViewCamera,     // Settings > Camera; cutscene.js (its first key, Look through)
   get vertexEdit() { return vertexEdit; },
   get dragHandles() { return dragHandles; },
-  pushToGrid, setViewGrid, get gridShown() { return !!viewGrid?.on; },      // Edit > Push to grid, View > Grid
-  alignWithView, moveToView, alignViewToSelected, togglePilot, get piloting() { return !!pilot; },   // Edit > Align with view, View > Pilot
+  pushToGrid, setViewGrid, get gridShown() { return !!viewGrid?.on; },      // Edit > Grid > Push to grid, View > Grid
+  alignWithView, moveToView, alignViewToSelected, togglePilot, get piloting() { return !!pilot; },   // Edit > Align and place > Align with view, View > Pilot
   get shapeEditor() { return shapeEditor; },
   armClip: () => armClip(), intersectBlocks: () => cutBlocks(true), deintersectBlocks: () => cutBlocks(false),
   orderBlocks: (first) => orderBlocks(first),
@@ -19057,11 +19167,11 @@ window.__editor = { standForIdle, scene, camera, cam, world, proxies, wake, rend
   setAudio, get audioOn() { return sceneAudio.on; },          // View > Hear the map
   pasteT3D: () => pasteT3D(),
   selectAllOfClass: () => selectAllOfClass(selected?.userData?.actor?.cls),
-  findReferences: () => findReferences(),        // Edit > Find references (the Hierarchy's search: ref:<name>)
+  findReferences: () => findReferences(),        // Edit > Select > Find references (the Hierarchy's search: ref:<name>)
   replaceSelection, replaceWith,                // Edit > Replace with... (an assistant: replaceWith(a browser item))
   get measure() { return measure; }, keepView, goToView,
   selectAll, invertSelection, cutSelected, stepSelection, keepSelection, recallSelection,     // Edit menu
-  objectTables,                                 // Window > Lights table, Doors table, Characters table
+  objectTables,                                 // Window > Tables > Lights table, Doors table, Characters table
   shortcutState,                                // the shortcut helper (menubar.js, shortcut-bar.js)
   modelImport: { readModelFiles, modelPayload, bakeClips, isAnimatedRoot, clipFrames, skinSpread, simplifyModel, modelTris, modelParts },   // for tests: Import model's steps
   async usePlayerCharacter(id) {
@@ -19076,7 +19186,7 @@ window.__editor = { standForIdle, scene, camera, cam, world, proxies, wake, rend
   },
   startDraw: (kind) => startDraw(kind),
   openWallFor: (o) => openWallFor(o),           // right click > Open the wall for it (a proxy or a structure's obj)
-  startCloseOpening: () => startCloseOpening(),   // Tools > Close an opening         // Map > Draw wall / road / floor / roof
+  startCloseOpening: () => startCloseOpening(),   // Tools > Fill an opening         // Tools > Draw wall / road / floor / roof
   openSky: () => skyTool.open(),                // Map > Sky & time of day
   openMissionPhases: () => openMissionPhasesWindow(),   // Map > Mission phases
   toggleClassicRules: () => toggleClassicRules(),       // Map > Classic rules
@@ -19094,7 +19204,8 @@ window.__editor = { standForIdle, scene, camera, cam, world, proxies, wake, rend
   toggleIsolation, toggleRevealHidden, sceneView,                   // View > Isolate selection, Show hidden objects for now
   get kinds() { return kindFilter().toJSON(); }, setKindView, soloKind, resetKinds, setIconSize,     // the 3D view's Show menu
   surfaceTools, loadMaps, openMap, openNewMap, saveAsTemplate, openMapPicker: () => startScreen.openPicker(),
-  get textureSlip() { return textureSlip; },     // Edit > Slip the texture's state; the menus end it (menubar.js)
+  get slipTool() { return slipTool; },          // Edit > Textures > Slip tool's tick
+  get textureSlip() { return textureSlip; },     // a Texture Slip's state (texture-slip-ui.js); the menus end it (menubar.js)
   closeMap, confirmLeave: () => startScreen.confirmLeave(),
   endTutorialSession, resetTutorialView, get temporaryTutorial() { return temporaryTutorial(); },
   get project() { return projectContext; }, confirmProjectLeave,

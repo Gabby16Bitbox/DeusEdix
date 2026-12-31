@@ -183,6 +183,15 @@ button:disabled { opacity:.4; }
 .surface-panel .row #sf-texture { flex:1; width:0; min-width:0; }
 .surface-label { display:block; margin:12px 0 4px; color:var(--heading); font-size:11px; }
 .surface-source { overflow-wrap:anywhere; }
+.surface-flags { display:grid; grid-template-columns:repeat(auto-fit, minmax(112px,1fr)); gap:2px 8px; }
+.surface-flags label { display:flex; align-items:center; gap:4px; width:auto; }
+/* every texture field of the Inspector (a block's, a drawn wall's): its name can be read, with its picture and the dropper
+   beside it; in a narrow Inspector under its label */
+#details .row:has(> input[data-tp]) > input { flex:1; width:0; min-width:0; }
+@container (max-width: 245px) {
+  #details .row:has(> input[data-tp]) { flex-wrap:wrap; }
+  #details .row:has(> input[data-tp]) > label { flex:0 0 100%; }
+}
 /* the recent textures of Face selection (surface-ui.js): a picture each, its key in the corner (square: over the
    height editor-density.css gives the Inspector's buttons) */
 .surface-recent { display:flex; flex-wrap:wrap; gap:4px; }
@@ -190,10 +199,33 @@ body #details .surface-recent button { position:relative; flex:none; width:34px;
 .surface-recent img { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; }
 .surface-recent-name { display:block; padding:2px; font-size:8px; line-height:1.1; text-align:left; overflow:hidden; overflow-wrap:anywhere; }
 .surface-recent-key { position:absolute; right:1px; bottom:1px; padding:0 3px; border-radius:3px; background:#000b; color:#fff; font-size:9px; line-height:12px; }
-.surface-values { display:grid; grid-template-columns:45px minmax(0,1fr) 45px minmax(0,1fr); gap:5px; align-items:center; margin:12px 0 6px; }
-.surface-values input { width:100%; min-width:0; padding:4px; }
-.surface-values button { grid-column:1 / -1; }
-.surface-notice { margin:12px 0; padding:8px; border:1px solid var(--line); border-radius:var(--radius-control); color:var(--dim); font-size:11px; }
+/* its texture (the picture opens the picker: texture-picker.js puts it and the dropper after the field), then a line a
+   number: Size, Position */
+.surface-tex { display:grid; grid-template-columns:48px minmax(0,1fr) auto; grid-template-rows:auto auto; gap:4px 6px; align-items:center; margin:8px 0; }
+body #details .surface-tex #sf-texture { grid-column:2 / -1; grid-row:1; width:100%; min-width:0; padding:0 5px; }
+.surface-tex #sf-texture::-webkit-calendar-picker-indicator { display:none !important; }
+.surface-tex .tp-dropper { grid-column:3; grid-row:2; margin:0; }
+.surface-panel .surface-tex .surface-from { grid-column:2; grid-row:2; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+body #details .surface-tex .tp-swatch { grid-column:1; grid-row:1 / span 2; width:48px; height:48px; min-height:48px; margin:0; background-size:cover; }
+.surface-line { display:flex; align-items:center; gap:4px; margin:6px 0 0; }
+.surface-line > label { flex:none; width:52px; }
+.surface-line > span { flex:none; color:var(--dim); }
+.surface-line > i { flex:none; width:22px; }
+.surface-line input { flex:1; width:0; min-width:0; }
+body #details .surface-line input[type=number] { padding:0 2px; text-align:center; font-variant-numeric:tabular-nums; appearance:textfield; -moz-appearance:textfield; }
+.surface-line input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+body #details .surface-line > button { flex:none; display:inline-flex; align-items:center; justify-content:center; width:22px; min-width:0; padding:0; }
+.surface-link svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.surface-link[aria-pressed=true] { color:var(--heading); background:var(--accent-soft); }
+.surface-slide { margin-top:4px; }
+body #details .surface-wide { display:block; width:100%; margin:8px 0 0; }
+.surface-few, .surface-two { display:grid; grid-template-columns:repeat(auto-fit, minmax(58px,1fr)); gap:4px; margin:4px 0 0; }
+.surface-two { grid-template-columns:repeat(auto-fit, minmax(118px,1fr)); }
+body #details .surface-few button, body #details .surface-two button { min-width:0; padding:1px 2px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.surface-section { margin-top:8px; }
+.surface-section > summary { cursor:pointer; color:var(--heading); font-size:12px; line-height:22px; }
+.surface-ghost { position:absolute; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }
+body #details .surface-text { min-height:0; padding:0 4px; border:0; background:none; color:var(--acc); font:inherit; }
 #details .box { padding:8px; margin:5px 8px; }
 #details .box > b, #details .inspector-fields > b { display:block; color:var(--heading); font-size:13px; line-height:1.4; font-weight:600; }
 #details .box > .hint, #details .inspector-fields > .hint { font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
@@ -216,22 +248,34 @@ body #details .surface-recent button { position:relative; flex:none; width:34px;
 #asset-drop-hint[hidden] { display:none; }
 #view.asset-drop { outline:2px dashed var(--acc); outline-offset:-5px; }
 .inspector-section { margin:0; border:0; border-top:1px solid var(--line); }
-.inspector-section > summary { display:flex; align-items:center; gap:5px; padding:5px 2px; list-style:none; color:var(--heading); font-size:12px; font-weight:500; cursor:pointer; user-select:none; }
+.inspector-section > summary { display:flex; align-items:center; gap:5px; padding:5px 2px; list-style:none; color:var(--heading); font-size:12px; font-weight:500; white-space:nowrap; cursor:pointer; user-select:none; }
 .inspector-section > summary::-webkit-details-marker { display:none; }
 .inspector-section > summary::before { content:""; width:5px; height:5px; flex:none; border-right:1px solid currentColor; border-bottom:1px solid currentColor; transform:rotate(-45deg); margin:0 3px 0 1px; opacity:.7; }
 .inspector-section[open] > summary::before { transform:rotate(45deg); margin-top:-3px; }
 .inspector-section > summary:hover { color:var(--acc); }
 .inspector-section-body { padding:0 0 6px; }
+/* what a folded section holds, at the right of its title */
+.inspector-section > summary > small { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:400; color:var(--dim); }
+.inspector-section[open] > summary > small { display:none; }
 #details .inspector-section .row { margin-top:4px; margin-bottom:4px; }
 #details .inspector-section .row > label { font-size:12px; }
-#details .row:has(#pyaw, #psc, #ssx) > label { width:64px; flex-shrink:0; white-space:nowrap; }
-#details .row:has(#pyaw, #psc, #ssx) > input { flex:1; min-width:0; }
+#details .row:has(#pyaw, #ppitch, #proll, #psc, #ssx, #byaw, #bpitch, #broll, #sx, #sy, #sz) > label { width:64px; flex-shrink:0; white-space:nowrap; }
+#details .row:has(#pyaw, #ppitch, #proll, #psc, #ssx, #byaw, #bpitch, #broll, #sx, #sy, #sz) > input { flex:1; min-width:0; }
+/* a property's choice takes the room there is: LT_Steady, not LT_Ste */
+#details .inspector-section .row > label[data-prop] + select { flex:1; min-width:0; }
+#details .row.build-order { flex-wrap:wrap; }
+#details .row.build-order > label { flex:none; width:auto; min-width:64px; white-space:nowrap; }
+#details .row-pair { display:inline-flex; gap:6px; margin-left:auto; }
+#details .row-pair > button { white-space:nowrap; }
+@container (max-width: 245px) { #details .inspector-section .row > label[data-prop] { min-width:52px !important; } .inspector-state :is(label, .hint) > span { display:none; } }
 #details .inspector-section .position-fields { margin:0; padding:0; border:0; }
 #details .inspector-section .hint { line-height:1.5; }
 .inspector-footer { margin:0 8px; }
 .inspector-footer > #changes, .inspector-footer > #log { margin:0 0 10px; }
-.inspector-state { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:4px 0; padding:2px 0; }
-.inspector-state label { display:flex; align-items:center; gap:6px; font-size:12px; }
+/* one line: in game or not, then the eye, the padlock and the menu at the right */
+.inspector-state { display:flex; align-items:center; gap:6px; margin:4px 0; padding:2px 0; }
+.inspector-state > :is(label, span) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:22px; }
+.inspector-state label input { margin:0 6px 0 0; vertical-align:-2px; }
 #details .inspector-fields { margin:0; padding:0; border:0; min-width:0; }
 #details .inspector-fields:disabled { opacity:.65; }
 .inspector-lock-hint { color:var(--dim); font-size:11px; margin:4px 0 10px; }
@@ -334,6 +378,10 @@ body :is(#help,#playbox,#facbox,#charbox,#newbox,#linkbox,#mapbox,#soundbox,#che
   background:var(--panel); border-color:var(--accent-border); border-radius:var(--radius-window); box-shadow:0 16px 48px #0009;
 }
 body :is(#facbox,#linkbox,#mapbox,#soundbox,#checkbox,#logicbox,#pkgbox,#mimportbox) { top:calc(var(--top-h) + 12px); }
+/* a window's first row: its name (cut short when it must), then its buttons, never on two lines */
+:is(#facbox,#newbox,#linkbox,#mapbox,#soundbox,#checkbox,#logicbox,#pkgbox,#mimportbox) > .row:first-child > b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(#facbox,#newbox,#linkbox,#mapbox,#soundbox,#checkbox,#logicbox,#pkgbox,#mimportbox) > .row:first-child > button, .row.window-adds > button { flex:none; white-space:nowrap; }
+.row.window-adds { flex-wrap:wrap; }
 body :is(#linkbox,#mapbox,#soundbox,#checkbox,#logicbox,#pkgbox,#mimportbox) { max-height:calc(100% - var(--top-h) - var(--bh) - 24px); }
 body #facbox { max-height:calc(100% - var(--top-h) - 24px); }
 body :is(#playbox,#newbox) { top:calc(var(--top-h) + 18px); max-height:calc(100% - var(--top-h) - 36px); overflow:auto; }

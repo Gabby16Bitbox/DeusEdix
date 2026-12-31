@@ -1,5 +1,5 @@
 """UnrealEd's clipboard: the editor's selection as the T3D text UnrealEd's Edit > Paste takes, and the T3D text
-UnrealEd's Edit > Copy puts on the clipboard read back as blocks and objects (the editor's Edit > Copy as T3D,
+UnrealEd's Edit > Copy puts on the clipboard read back as blocks and objects (the editor's Edit > Copy and paste special > Copy as T3D,
 Paste T3D, and Ctrl+V when the clipboard holds T3D).
 
 UnrealEd copies actors as a map export: Begin Map, a Begin Actor block each, End Map. A brush is a Brush actor with
