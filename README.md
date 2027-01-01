@@ -30,6 +30,15 @@ installs for your Windows user only (no administrator rights) in `%LOCALAPPDATA%
 finds your `steamapps\common\Deus Ex` folder (or lets you pick it) and links to the store pages of
 what is missing.
 
+### Linux (unstable)
+
+`DeusEdix-<version>-Linux-unstable.zip`, on the [Releases](../../releases) page, runs the same program with the Wine or
+Proton that runs your game, and opens the editor in your Linux web browser. **We cannot fully test it**: the editor was
+tried on Ubuntu 24.04 with Wine 9.0, playing a map in the game was not. Please tell us how it goes in the
+[issues](../../issues). Setup and limits: [launcher/linux/README-Linux.txt](launcher/linux/README-Linux.txt).
+
+### The first start
+
 The first start takes a few seconds more: DeusEdix prepares its workspace from your game (links and
 copies inside its own folder: nothing in the game is changed) and compiles its UnrealScript package.
 Opening a map for the first time extracts what the 3D view needs from your game; those caches stay on

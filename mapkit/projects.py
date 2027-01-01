@@ -5,6 +5,7 @@ canonical application owns only manifest-tracked code; maps, stories and resourc
 """
 import contextlib
 import difflib
+import functools
 import hashlib
 import json
 import os
@@ -224,11 +225,36 @@ def _package(ident):
     return 'DXP_' + ident.replace('-', '_')
 
 
+_PASS = threading.local()
+
+
+def _one_pass(work):
+    """While `work` runs, _no_links looks once at each folder above its files. An opening asked about the same ten
+    folders for some 800 files, every time anew: half a minute under Wine, where each look takes half a millisecond."""
+    @functools.wraps(work)
+    def run(*args, **kwargs):
+        if getattr(_PASS, 'folders', None) is not None:
+            return work(*args, **kwargs)
+        _PASS.folders = set()
+        try:
+            return work(*args, **kwargs)
+        finally:
+            _PASS.folders = None
+    return run
+
+
 def _no_links(path):
+    seen, clean = getattr(_PASS, 'folders', None), []
     for part in (path, *path.parents):
+        if seen is not None and part is not path and part in seen:
+            break                             # it and the folders above it were looked at in this pass
         if part.exists() or part.is_symlink():
             if part.is_symlink() or getattr(part.stat(), 'st_file_attributes', 0) & 1024:
                 raise ValueError('Project paths cannot contain links or junctions: ' + str(part))
+            if part is not path:
+                clean.append(part)
+    if seen is not None:
+        seen.update(clean)
 
 
 def _relative(value):
@@ -578,6 +604,7 @@ class ProjectManager:
                 payload[target] = _namespace(file.read_bytes(), metadata['package'])
         return payload, seeds
 
+    @_one_pass
     def _provision(self, metadata, preserve_local=False, update_local=False):
         if metadata.get('external'):
             path = self._path(metadata['path'], self._registry()['projects'])

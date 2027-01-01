@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import threading
 import time
@@ -80,6 +81,7 @@ class WindowsProcesses:
             self.query.restype = ctypes.c_long                 # an NTSTATUS
         except (OSError, AttributeError):                      # no ntdll of Windows NT's: PowerShell's read only
             self.query = None
+        self.wine = self.query is not None and hasattr(ctypes.WinDLL('ntdll'), 'wine_get_version')
 
     def _open(self, pid, access=0x1000 | 0x100000):
         handle = self.kernel.OpenProcess(access, False, int(pid))
@@ -195,6 +197,41 @@ class WindowsProcesses:
                 return None
         return None
 
+    def _wine_command_line(self, identity):
+        """Under Wine only (Linux, 1 Jan 2027): its ntdll lacks the class above and its PowerShell and wmic answer
+        nothing, so a Play there was never recognised as this editor's: it stayed at 'Starting the game' and Stop could
+        not close it. The process's own copy is read instead: its PEB (the 32-bit one of a 32-bit game), the
+        ProcessParameters, their CommandLine. Through a handle checked to be `identity`'s. None when it cannot be read."""
+        handle = self._open(identity.pid, 0x1000 | 0x100000 | 0x0400 | 0x0010)     # ..., QUERY_INFORMATION, VM_READ
+        if not handle:
+            return None
+        k = self.kernel
+        k.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                                        ctypes.POINTER(ctypes.c_size_t)]
+        k.ReadProcessMemory.restype = wintypes.BOOL
+        def read(at, size):
+            data, got = ctypes.create_string_buffer(size), ctypes.c_size_t()
+            if not k.ReadProcessMemory(handle, at, data, size, ctypes.byref(got)) or got.value != size:
+                raise OSError('unreadable')
+            return data.raw
+        try:
+            if self._running_identity(handle, identity.pid) != identity:
+                return None
+            wow, basic = ctypes.c_size_t(), (ctypes.c_size_t * 6)()
+            if self.query(handle, 26, ctypes.byref(wow), ctypes.sizeof(wow), None) == 0 and wow.value:     # 32-bit
+                parameters, = struct.unpack('<I', read(wow.value + 0x10, 4))
+                length, _, buffer = struct.unpack('<HHI', read(parameters + 0x40, 8))
+            elif self.query(handle, 0, basic, ctypes.sizeof(basic), None) == 0 and basic[1]:
+                parameters, = struct.unpack('<Q', read(basic[1] + 0x20, 8))
+                length, _, _, buffer = struct.unpack('<HHIQ', read(parameters + 0x70, 16))
+            else:
+                return None
+            return read(buffer, length).decode('utf-16-le', 'replace') if length else ''
+        except OSError:
+            return None
+        finally:
+            k.CloseHandle(handle)
+
     def _cim_command_line(self, pid):
         """The command line of process `pid` through PowerShell's Get-CimInstance (about 1.1 s): only when
         command_line cannot read it. '' when there is no such process."""
@@ -227,7 +264,9 @@ class WindowsProcesses:
                 return False
         finally:
             self.kernel.CloseHandle(handle)
-        if command_line is None:
+        if command_line is None and self.wine:
+            command_line = self._wine_command_line(identity) or ''
+        elif command_line is None:
             command_line = self._cim_command_line(identity.pid)
         return ('?DeusEdixSession=' + token) in command_line and self.alive(identity)
 

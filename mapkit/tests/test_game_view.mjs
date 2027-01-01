@@ -911,6 +911,20 @@ test('Play in game window never asks for the cover', async () => {
   } finally { view.dispose(); restore(); }
 });
 
+test('the editor in a web browser (no desktop app): Play opens the game in its own window instead of refusing', async () => {
+  const { Part, restore } = gamePage();
+  const { events, api } = playStandIn(), statuses = [], sent = [];
+  window.pywebview = undefined;
+  const { view } = gameViewOn(Part, async (url, body) => { if (url.startsWith('/api/play?')) sent.push(body.displayMode); return api(url, body); }, statuses);
+  try {
+    assert.equal(await view.start('embedded'), true); await settle();
+    assert.deepEqual(sent, ['external']); assert.equal(view.state.mode, 'external');
+    assert.deepEqual(statuses.filter(([, kind]) => kind === 'bad'), []);
+    assert.equal(await view.stop(), true); await settle();
+    assert.deepEqual(events.filter((e) => !e.startsWith('live_stop')), []);
+  } finally { view.dispose(); restore(); }
+});
+
 test('the cover is always let go: Stop while the game starts, its window left alone, a game that ends first, the view gone', async () => {
   const starting = { ...closed(), owned: true, launching: true };
   const ends = {
