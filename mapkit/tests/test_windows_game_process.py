@@ -173,6 +173,29 @@ class CommandLineClaimTests(unittest.TestCase):
                 cim.return_value = 'x ?DeusEdixSession=other'
                 self.assertFalse(self.processes.matches_launch(identity, self.token))
 
+    def test_under_wine_the_games_own_copy_is_read_for_32_and_64_bit_programs(self):
+        # Wine's ntdll lacks the class, its PowerShell and wmic answer nothing (Ubuntu 24.04, Wine 9.0, 1 Jan 2027)
+        real = self.processes.query
+        self.processes.query = lambda handle, kind, *rest: (STATUS_INVALID_INFO_CLASS if kind == game_process.COMMAND_LINE_CLASS
+                                                            else real(handle, kind, *rest))
+        self.processes.wine = True
+        _, identity = self.child('Revision.exe 01_Map?Mutator=X.UCMutator?DeusEdixSession=' + self.token)
+        _, other = self.child('Revision.exe 01_Map?Mutator=X.UCMutator')
+        self.assertTrue(self.processes.matches_launch(identity, self.token))
+        self.assertFalse(self.processes.matches_launch(identity, uuid.uuid4().hex))
+        self.assertFalse(self.processes.matches_launch(other, self.token))
+        handle = self.processes._open(os.getpid())                       # this Python: a 64-bit program
+        try:
+            own = self.processes._identity(handle, os.getpid())
+        finally:
+            self.processes.kernel.CloseHandle(handle)
+        self.assertIn('python', self.processes._wine_command_line(own).lower())
+        self.assertIsNone(self.processes._wine_command_line(Identity(own.pid, own.created + 1, own.executable)), 'a reused PID')
+        self.cim.assert_not_called()
+
+    def test_windows_never_reads_a_games_memory(self):
+        self.assertFalse(WindowsProcesses(CMD32).wine)
+
     def test_a_game_that_ends_during_the_read_is_not_claimed_and_powershell_is_not_asked(self):
         child, identity = self.child('?DeusEdixSession=' + self.token)
         real, statuses = self.processes.query, []

@@ -221,9 +221,20 @@ def from_steam(folder):
         return False
 
 
+def on_wine():
+    """True under Wine or Proton (Linux, Steam Deck, macOS)."""
+    try:
+        import ctypes
+        return hasattr(ctypes.WinDLL('ntdll'), 'wine_get_version')
+    except (OSError, AttributeError):
+        return False
+
+
 def game_command(args, target=None, folder=None):
     """How to start the game with these arguments: (argv, working folder). Through Steam for a Steam copy
-    (it adds the player's own launch options), the game's own program for GOG and other copies."""
+    (it adds the player's own launch options), the game's own program for GOG and other copies. Under Wine always
+    the game's own program: Proton's steam.exe starts no games, and the Steam of Linux would start this one in
+    another session, which the editor cannot see or close."""
     target = target or TARGET
     profile = TARGETS[target]
     folder = Path(folder or GAME)
@@ -233,7 +244,7 @@ def game_command(args, target=None, folder=None):
     if first and not first.startswith('-') and not re.match(r'\w+=', first) and first.lower() not in (
             START_MAP.lower(), START_MAP.lower() + '.dx'):
         args += [word for word in profile.get('map_switch', ()) if word.lower() not in (a.lower() for a in args)]
-    if from_steam(folder):
+    if not on_wine() and from_steam(folder):
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as key:
             steam = str(Path(winreg.QueryValueEx(key, 'SteamExe')[0]).resolve())

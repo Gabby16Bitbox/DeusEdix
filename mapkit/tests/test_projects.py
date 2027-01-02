@@ -433,6 +433,23 @@ class ProjectsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             spec.loader.exec_module(invalid)
 
+    def test_an_opening_looks_once_at_each_folder_and_still_refuses_links(self):
+        # half a millisecond a look under Wine: an opening asked about the same folders for every one of its files
+        meta = self.manager.create('Many files', self.base / 'many')
+        looks, exists = [], Path.exists
+        def counted(path):
+            looks.append(path)
+            return exists(path)
+        with patch.object(Path, 'exists', counted):
+            self.manager.provision(meta['id'], preserve_local=True)
+        self.assertLess(sum(p == self.base for p in looks), 30)
+        # a folder that became a link since the last opening is refused, as before (each pass looks anew)
+        linked, is_symlink = Path(meta['path']) / 'tools/mapkit/editor', Path.is_symlink
+        with patch.object(Path, 'is_symlink', lambda path: path == linked or is_symlink(path)):
+            with self.assertRaisesRegex(ValueError, 'links or junctions'):
+                self.manager.provision(meta['id'], preserve_local=True)
+        self.assertIsNone(projects._PASS.folders)
+
 
 if __name__ == '__main__':
     unittest.main()

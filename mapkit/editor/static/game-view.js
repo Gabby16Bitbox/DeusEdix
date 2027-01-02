@@ -591,6 +591,9 @@ export function createGameView({ api, getScript, getSession, getStart, save, val
   // Play, with the header's buttons pressed at the start that the scenario turns on (God)
   function start(mode, overrides, pressedFirst = {}) {
     pressedAtStart = { ...pressedFirst };
+    // the editor in a web browser (Linux, Windows without WebView2): no panel can take the game in, so Play opens it in
+    // its own window instead of refusing
+    if (mode === 'embedded' && !bridge()) mode = 'external';
     return controller.start(mode, overrides);
   }
   panel.addEventListener('click', event => {
