@@ -37,6 +37,7 @@ import { createSurfaceTools } from './surface-ui.js';
 import { readRecent, withRecent, slotOfDigit } from './recent-textures.js';
 import { createStartScreen } from './start-screen.js';
 import { createSoundBrowser, soundFile, soundBytes } from './sound-browser.js';
+import { freeGeometry, createRetired, drawDue, graphicsName, watchView } from './view-memory.js';
 import { createViewportIcon, disposeViewportIcons, objectPreviewIcon, onTopIcon, setViewportIconSize } from './viewport-icons.js';
 import { createActorOverlayTracker } from './actor-overlays.js';
 import { isCylinder, updateCollisionVolume, collisionSize } from './collision-volume.js';
@@ -148,6 +149,7 @@ import { REVERB_PRESETS, REVERB_LEVELS, DELAYS, GAINS, EFX, presetProps, presetO
 import { createSceneTextures } from './scene-textures.js';
 import { stackedCopies, fallsWhenLoaded, airGap } from './map-check.js';
 import { startTiles, templateNote, openSaveTemplate } from './map-templates.js';
+import { watchPage } from './problem-report.js';
 import { PAGE_STAGES, chipView, waitsForBuild, browserKey, PRESSABLE, isWarning, buildReport } from './build-progress.js';
 import { createBuildChip } from './build-chip.js';
 
@@ -236,8 +238,17 @@ const collisionVolumes = new Set();
 
 // ---------------------------------------------------------------- three.js scene
 const canvas = $('#view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// (high-performance: the graphics card, on a PC whose processor has graphics of its own too)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(window.devicePixelRatio);
+const tellServer = (kind, text) => fetch('/api/client_report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, text: String(text).slice(0, 300) }) }).catch(() => {});
+tellServer('graphics', `${graphicsName(renderer.getContext())}, view ${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}`);
+watchPage(window, tellServer, () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, 'script MB': Math.round((performance.memory?.usedJSHeapSize || 0) / 1048576) }));
+watchView(canvas, {
+  lost: () => { tellServer('view', 'the 3D view was taken away'); status('The 3D view was lost. Waiting for the graphics card...', 'bad'); },
+  back: () => { tellServer('view', 'the 3D view is back'); status('The 3D view is back.'); wake(); },
+  gone: () => showViewLost(),
+});
 const scene = new THREE.Scene();
 const actorOverlays = createActorOverlayTracker(scene);
 scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--viewport').trim() || '#0a0d16');
@@ -472,23 +483,27 @@ let MODELS_PKG = 'DeusEdixModels';      // the imported models' package (setting
 const modelsWhere = () => (/^DXP_/i.test(MODELS_PKG) ? "this project's own models" : `the package ${MODELS_PKG}`);
 let STANDALONE = false;                 // DeusEdix installed: no UNATCO route, no mission states of the mod
 // The view is drawn every frame only while something moves: the mouse or a key (and 1.5 s after),
-// the camera flying, a gizmo drag, an animation or a cutscene playing (cutscene.js calls wake()), View > Effects shown.
+// the camera flying, a gizmo drag, an animation or a cutscene playing (cutscene.js calls wake()).
+// What moves by itself (View > Effects, an animated sky, a preview) is drawn 30 times a second, 10 behind another window:
+// a map with a moving sky kept the graphics card at work for as long as the editor was open (1 Jan 2027).
 // Left alone it is drawn 4 times a second, enough for what changes by itself (textures arriving, a
 // build): idle, the editor no longer redraws the same picture 60-144 times a second.
-let awakeUntil = 0, lastDraw = 0, wireClock = 0;
+let awakeUntil = 0, lastDraw = 0, drawCost = 0, wireClock = 0;
 function wake(ms = 1500) { awakeUntil = Math.max(awakeUntil, performance.now() + ms); }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'resize'])
   window.addEventListener(ev, () => wake(), { capture: true, passive: true });
 // what has the view drawn every frame now (else 4 times a second); Effects not while Play runs: the game lies over the view
+function inHand(now) { return now < awakeUntil || cam.look || !!previewing || tc.dragging || !!(anim && anim.playing); }
 function drawEveryFrame(now) {
-  return now < awakeUntil || cam.look || previewing || tc.dragging || (anim && anim.playing) || effectPreviewsActive() || particlePreviewsActive() || weatherPreview.active || (showPaths && !!routeTest?.route)
+  return inHand(now) || effectPreviewsActive() || particlePreviewsActive() || weatherPreview.active || (showPaths && !!routeTest?.route)
     || ((effectsShown() || (skyPreview.animating && !viewModes.mode)) && !gameView?.active);
 }
 function animate(now) {
   requestAnimationFrame(animate);
   const busy = drawEveryFrame(now);
-  if (!busy && now - lastDraw < 250) return;
+  if (busy ? !drawDue(now - lastDraw, drawCost, inHand(now) ? 0 : document.hasFocus() ? 33 : 100) : now - lastDraw < 250) return;
   lastDraw = now;
+  const began = performance.now();
   const dt = Math.min(clock.getDelta(), 0.1);
   if (busy) wireClock += dt;         // the logic's wires flow while the view is drawn every frame, idle they stand still
   if (cam.look) {
@@ -533,6 +548,7 @@ function animate(now) {
   measure?.update();
   updateLinkEdges();
   logicWires?.frame(wireClock);      // the logic's wires: their dashes flow, they follow what moved
+  drawCost += (performance.now() - began - drawCost) * 0.2;      // what a drawing takes, lately (drawDue)
 }
 
 // ---------------------------------------------------------------- loading
@@ -545,6 +561,26 @@ async function api(path, body) {
 function busy(text) {
   $('#busy').style.display = text ? 'flex' : 'none';
   $('#busytext').textContent = text || '';
+}
+// The 3D view did not come back by itself: only a new page brings it back. The work is all here, so it is saved first
+function showViewLost() {
+  tellServer('view', 'the 3D view did not come back');
+  if (document.getElementById('viewlost')) return;
+  const box = document.createElement('div');
+  box.id = 'viewlost';
+  box.innerHTML = '<div><b>The 3D view stopped</b><p>The graphics driver or the browser closed it. Your changes are still here.</p>'
+    + '<div class="row"><button data-later>Not now</button><button class="primary" data-go>Save and reload</button></div></div>';
+  const end = () => { box.remove(); window.removeEventListener('keydown', key, true); };
+  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); end(); } };
+  box.querySelector('[data-later]').onclick = end;
+  box.querySelector('[data-go]').onclick = async () => {
+    if (script && dirty && await save() === false) return status('Not saved, so the editor was not reloaded. See Messages.', 'bad');
+    if (window.__story?.dirty && await window.__story.save() === false) return status('The story is not saved, so the editor was not reloaded.', 'bad');
+    location.reload();
+  };
+  window.addEventListener('keydown', key, true);
+  document.body.append(box);
+  box.querySelector('[data-go]').focus();
 }
 function status(t, cls = '') { $('#status').textContent = t; $('#status').className = cls; }
 function log(lines, cls = '') { logRows((Array.isArray(lines) ? lines : [lines]).map((text) => ({ text, cls }))); }
@@ -650,7 +686,7 @@ async function clearMap() {
   disposeGroup(pathLines); disposeGroup(routeLines); disposeGroup(multiBoxes);
   skyPreview.clearSurfaces(); skyPreview.setSource(null); weatherPreview.clear();
   world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-  world.clear(); for (const q of proxies.children) { disposeEffectPoint(q); disposeParticleGizmo(q); } disposeViewportIcons(proxies); proxies.clear(); worldMeshes.length = 0; clearMaterials();
+  world.clear(); for (const q of proxies.children) { disposeEffectPoint(q); disposeParticleGizmo(q); } disposeViewportIcons(proxies); freeGeometry(proxies); proxies.clear(); worldMeshes.length = 0; clearMaterials(); retired.free();
   script = null; mapName = null; baseActors = []; structures = {}; actorStruct = {}; edits = EMPTY(); clearHistory(undoHistory); historyChanged(); dirty = false;
   skyTool.syncViewport();
   mapGeneration++;
@@ -735,6 +771,7 @@ async function loadScene(s, resetCamera) {
     buildPalette();
     buildStructList();
     rebuildProxies();
+    retired.free();                        // the old map is off the screen: now its textures really go
     lkFixLabels().catch(() => {});
     if (resetCamera) {
       const start = baseActors.find((a) => a.cls === 'PlayerStart');
@@ -769,10 +806,10 @@ async function loadScene(s, resetCamera) {
 // materials shared by the world, the structures and the objects (one per texture and style)
 const loader = new THREE.TextureLoader();
 let texCache = {}, matCache = {};
+const retired = createRetired();         // the map's that goes, until nothing draws it (view-memory.js)
 function clearMaterials() {
   sceneTextures.clear();
-  for (const m of Object.values(matCache)) m.dispose();
-  for (const t of Object.values(texCache)) t.dispose();
+  retired.add(Object.values(matCache)); retired.add(Object.values(texCache));
   texCache = {}; matCache = {};
   for (const k of Object.keys(modelCache)) delete modelCache[k];
 }
@@ -839,6 +876,7 @@ async function loadGeometry(url, structs) {
   surfaceTexturePreview?.restore();
   geoRev++;
   skyPreview.clearSurfaces();
+  freeGeometry(world);
   world.clear();
   worldMeshes.length = 0;
   structures = {};
@@ -1084,6 +1122,17 @@ function panEffect(mesh) {
   }
   geo.setAttribute('fxPan', new THREE.BufferAttribute(rate, 2));
 }
+// does a drawn path stand inside one of the n hole boxes shown, all its points in it? (drawn.py stands_in)
+function standsInHole(d, n) {
+  const pts = d?.pts || [], last = pts.length - 1;
+  if (!pts.length) return false;
+  const at = pts.map((q, i) => T([q[0], q[1], (d.z || 0) + (i === last && last > 0 ? d.rise || 0 : 0)]));
+  for (let i = 0; i < n; i++) {
+    const a = HOLE.min.value[i], b = HOLE.max.value[i];
+    if (at.every((q) => q.x >= a.x - 1.5 && q.x <= b.x + 1.5 && q.y >= a.y - 1.5 && q.y <= b.y + 1.5 && q.z >= a.z - 1.5 && q.z <= b.z + 1.5)) return true;
+  }
+  return false;
+}
 // each drawn frame: the boxes of the hole blocks (as they are now, also while dragged), a little inside them
 let lastHoles = null;
 function updateHoleCut() {
@@ -1107,9 +1156,10 @@ function updateHoleCut() {
     for (const p of proxies.children) if (p.userData.kind === 'drawn') drawTools.refresh(p);
   }
   if (changed) applyLighting();                     // the map's surfaces take (or leave) their cutting copies
-  // the holes cut what is drawn too (editor/drawn.py): its outline shows them before the Rebuild, also once redrawn
+  // the holes cut what is drawn too (editor/drawn.py): its outline shows them before the Rebuild, also once redrawn; not
+  // the hole it stands in, with all its points inside (drawn.stands_in: the room, or the open sky, it was drawn in)
   if (n) for (const p of proxies.children) {
-    if (p.userData.kind === 'drawn') p.traverse((o) => { if (o.isMesh && !derivedSet.has(o.material)) o.material = holeCutMaterial(o.material); });
+    if (p.userData.kind === 'drawn' && !standsInHole(p.userData.drawn, n)) p.traverse((o) => { if (o.isMesh && !derivedSet.has(o.material)) o.material = holeCutMaterial(o.material); });
   }
 }
 // the light on every vertex of an object part, as the engine does it: the ambient of the object, plus
@@ -3771,6 +3821,7 @@ function rebuildProxies() {
   tc.detach();
   for (const q of proxies.children) { disposeEffectPoint(q); disposeParticleGizmo(q); }
   disposeViewportIcons(proxies);
+  freeGeometry(proxies);
   proxies.clear();
   selected = null;
   syncStructures();
@@ -6828,6 +6879,7 @@ function removeOne(p) {                    // an object or a block out of the ma
     delete edits.moved[d.actor.name];
   }
   proxies.remove(p);
+  freeGeometry(p);
 }
 
 function confirmMoverDeletion(items, deletingStructures = false) {
@@ -8536,7 +8588,7 @@ const importBox = $('#mimportbox');
 let importView = null;
 function closeImport() {
   importBox.style.display = 'none';
-  if (importView) { importView.stop = true; importView.r.dispose(); importView = null; }
+  if (importView) { importView.stop = true; importView.r.dispose(); importView.r.forceContextLoss(); importView = null; }
 }
 async function readModelFiles(files) {
   const main = files.find((f) => /\.(glb|gltf|fbx|obj|dae)$/i.test(f.name));
@@ -19270,7 +19322,30 @@ function viewShot({ from, lookAt, focus, keep = false, clean = false } = {}) {
   return Object.assign({ url }, where);
 }
 // what an AI assistant's calls use (agent.js): the editor's own steps, so that what it does is what a click does
-window.__editor.agentKit = { T, UE, YAW, yawToRad, radToYaw, allActors, actorProp, setProp, unsetProp, pushUndo, setDirty,
+// how a placed model stands (placement.js, the assistant's check_placement): the corners of what is seen of it, and how far
+// the first surface is from a point that way: the map, what is drawn or blocked out, the other objects' models
+const modelMeshes = (p) => { const out = []; p.traverse((o) => { if (o.isMesh && o.visible && o.userData.matBase) out.push(o); }); return out; };
+function modelBox(name) {
+  const p = proxyOf(name);
+  if (!p) return null;
+  p.updateWorldMatrix(true, true);
+  const b = new THREE.Box3();
+  for (const m of modelMeshes(p)) b.union(new THREE.Box3().setFromObject(m, true));
+  if (b.isEmpty()) return null;
+  const q = [UE(b.min), UE(b.max)];
+  return { lo: q[0].map((v, i) => Math.min(v, q[1][i])), hi: q[0].map((v, i) => Math.max(v, q[1][i])) };
+}
+function surfaceFrom(from, dir, skip = '', mapOnly = false) {
+  proxies.updateMatrixWorld();
+  const ray = new THREE.Raycaster(T(from), T(dir).normalize());
+  const own = skip ? proxyOf(skip) : null;
+  const others = mapOnly ? [] : proxies.children.filter((p) => p !== own && p.userData.actor).flatMap(modelMeshes);
+  const hits = ray.intersectObjects(worldMeshes, false).concat(ray.intersectObjects(pendingSurfaces(), true).filter((h) => h.object.isMesh && h.face),
+    ray.intersectObjects(others, false)).sort((a, b) => a.distance - b.distance);
+  const hit = visibleHits(hits)[0];
+  return hit ? hit.distance : null;
+}
+window.__editor.agentKit = { T, UE, YAW, modelBox, surfaceFrom, yawToRad, radToYaw, allActors, actorProp, setProp, unsetProp, pushUndo, setDirty,
   proxyOf, select, setMulti, focusSelected: () => focusSelected({ instant: true }), deleteSelected, commit, rebuildProxies, showDetails, hierLabel, boxKind,
   placeOnRay, doorRoom, placeWith, startPlacing, cancelPlacing, placingOf, signPicture, undoStep, redoStep, viewShot, isCharacter, warnHiddenKinds,
   save: () => saveWorkspace(), openMap, mapList: () => mapList, palette: () => palette, chainOf: (cls) => chainNow[cls] || null,

@@ -348,11 +348,13 @@ function float Prepare(int k)
 				P.ViewRotation = r;
 				P.SetRotation(r);
 			}
-			FreeView();
+			if (!P.IsInState('Interpolating'))      // a scene that plays by itself at the start has the view, and gives it back
+				FreeView();
 			bPlaying = True;
 			P.bShowMenu = False;
 			bKeepHud = True;
-			HideHud();
+			if (!P.IsInState('Interpolating'))
+				HideHud();
 			bActive = False;
 			bLive = False;
 			SaveConfig();

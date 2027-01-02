@@ -160,7 +160,16 @@ event Tick(float deltaTime)
 	if (ev.Name == voiceEvent && (P.conPlay.IsInState('WaitForText') || P.conPlay.IsInState('WaitForSpeech')))
 		KeepTimer(P.conPlay, voiceEnd);
 	if (ev.Name == lastEvent)
+	{
+		// The voice is over: on to the next line, as the game's own voiced lines do (a line without a soundID of the
+		// game waits for a click). Its state code stops the lips and leaves half a second. A click still skips.
+		if (voiceEnd > 0 && clock >= voiceEnd && ev.Name == voiceEvent && P.conPlay.IsInState('WaitForInput'))
+		{
+			voiceEnd = 0;
+			P.conPlay.GotoState('WaitForSpeech', 'SpeechFinished');
+		}
 		return;
+	}
 	// Wait until ConPlay has set up the actors, the text and the camera.
 	// currentEvent already exists while the scene turns its actors and gets ready.
 	if (!P.conPlay.IsInState('WaitForText') && !P.conPlay.IsInState('WaitForInput')

@@ -271,7 +271,7 @@ def dialogue_code(map_name, d, binds):
     requires(L, d.get('requires'), '\t\t')
     if d.get('once', True):
         L.append('\t\tc.Once();')
-    for st in d.get('steps') or []:
+    for n, st in enumerate(d.get('steps') or []):
         t = st.get('type')
         extra = original.event_code(st)
         if extra is not None:
@@ -296,16 +296,31 @@ def dialogue_code(map_name, d, binds):
             L.append('\t\tc.Choices();')
             if 'clearScreen' in st:
                 L.append('\t\tc.LastProp("bClearScreen", %s);' % lit(str(bool(st['clearScreen']))))
-            for o in st.get('options') or []:
+            # "Speak this answer": the game only keeps the tick, and plays a line that ConEdit wrote after the choice,
+            # with a jump to the answer's label. Written here the same way (a copied conversation has its own already).
+            said = []
+            for i, o in enumerate(st.get('options') or []):
                 if not str(o.get('text') or '').strip():
                     continue
-                args = [original.ustr(str(o['text'])), original.ustr(o.get('goto',''))]
+                goto = o.get('goto', '')
+                if o.get('displayAsSpeech') and not d.get('replaces'):
+                    said.append((o, 'UCSaid_%d_%d' % (n, i)))
+                    goto = said[-1][1]
+                args = [original.ustr(str(o['text'])), original.ustr(goto)]
                 if o.get('flag'):
                     args += ["'%s'" % ident(o['flag']), 'True' if o.get('is', True) else 'False']
                 L.append('\t\tc.Answer(%s);' % ', '.join(args))
                 L.append('\t\tc.AnswerDetails(%s, %d, %s);' % (lit(o.get('skill','')),int(o.get('skillLevel',0)),str(bool(o.get('displayAsSpeech')))))
                 for f in conditions.check(o.get('requires'), kinds=('flag',)):        # (rows never filled in: none)
                     L.append("\t\tc.AnswerFlag('%s', %s, %d);" % (ident(f['flag']),str(bool(f.get('is',True))),int(f.get('expiration',0))))
+            if said:
+                L.append('\t\tc.Jump("UCSaid_%d");' % n)
+                for o, label in said:
+                    L.append('\t\tc.Label(%s);' % lit(label))
+                    for piece in [o['text']] if isinstance(o.get('voice'), dict) else pieces(o['text']):
+                        L.append('\t\tc.Line("JCDenton", %s, %s);' % (lit(owner), original.ustr(piece)))
+                    L.append('\t\tc.Jump(%s);' % original.ustr(o.get('goto') or 'UCSaid_%d' % n))
+                L += ['\t\tc.Label("UCSaid_%d");' % n, "\t\tc.NativeEvent('Comment');"]
         elif t == 'give':
             item = str(st.get('item') or '').strip()
             if keyconfig.is_nanokey(item) and ('keyId' in st or not st.get('from')):

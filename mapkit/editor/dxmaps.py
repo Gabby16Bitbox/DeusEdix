@@ -689,7 +689,7 @@ def build(map_name, log=print, options=None, watch=None):
         lines.append('  EDIT added %s %s' % (a['cls'], a['name']))
     # the emails and bulletins of the computers: hidden UCTextBlock actors (comptexts.py)
     # Replace a previously baked document block by its stable name before importing the new one.
-    cmds += ['UC_DEL ' + documents.tag(map_name, name) for name in documents.validate(edits)]
+    cmds += ['UC_DEL ' + tag(map_name, name) for name in documents.validate(edits) for tag in (documents.tag, documents.old_tag)]
     for a in comptexts.blocks(edits, map_name) + documents.blocks(edits, map_name):
         blocks.append(Scene._block(a['cls'], tuple(a['loc']), a['name'], (0, 0, 0), '', a['props']))
     lines += comptexts.report(edits)
@@ -892,6 +892,7 @@ def build(map_name, log=print, options=None, watch=None):
     # gains a zone's class cannot take are left out (props.py)
     classes = {a['name']: a['cls'] for a in scene_actors + list(edits.get('added') or []) + zones.actors(edits) + sky_actors}
     cmds += props.commands(edits, classes)     # the Properties panel (no rebuild needed)
+    cmds += comptexts.commands(edits, map_name)
     cmds += documents.commands(edits, map_name)
     cmds += links.commands(links.object_tags.with_baked(edits,scene_text), {a['name']:a for a in scene_actors+list(edits.get('added') or []) if a['name'] in map_lights})              # lights the interactions turn on and off
     cmds += motions.commands(edits, map_movers, map_lights)   # the keys of animated movers, moving lights
@@ -956,7 +957,7 @@ def build(map_name, log=print, options=None, watch=None):
     if surface_cmds and lights:
         lines += surfaces.report(text)
     for m in re.finditer(r'UCMapKit\|(?:set|del)\|missing\|(\S+)', text):
-        if m.group(1) in {documents.tag(map_name, name) for name in documents.validate(edits)} | set(tag_blocks) | {'UCNavMesh0', 'UCBoot0', links.HUB}:
+        if m.group(1) in {tag(map_name, name) for name in documents.validate(edits) for tag in (documents.tag, documents.old_tag)} | set(tag_blocks) | {'UCNavMesh0', 'UCBoot0', links.HUB}:
             continue  # replacing a document block (or an object tag, the walkable area, UCBoot0) that did not exist in the base map yet
         lines.append('  EDIT skipped %s (not in the map any more)' % m.group(1))
     shutil.copy2(out, OUT / (map_name + '.dx'))

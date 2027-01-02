@@ -29,5 +29,36 @@ class GamePanelBridgeTests(unittest.TestCase):
         self.assertEqual(asked, [False, True])
 
 
+class EngineWatchTests(unittest.TestCase):
+    def setUp(self):
+        self.now, self.did, self.log = 0, [], []
+        self.trace, deusedix.trace = deusedix.trace, lambda *a: self.log.append(' '.join(str(x) for x in a))
+        self.watch = deusedix.EngineWatch(lambda: self.did.append('reload'), lambda text: self.did.append('tell'), lambda: self.now)
+
+    def tearDown(self):
+        deusedix.trace = self.trace
+
+    def test_the_graphics_come_back_by_themselves_and_are_logged(self):
+        self.watch.failed(6, 'Crashed', -1)
+        self.assertEqual((self.did, self.log), ([], ['window engine: the graphics stopped Crashed -1']))
+
+    def test_a_dead_page_is_loaded_again_but_not_for_ever(self):
+        for self.now in (0, 10, 20, 30):
+            self.watch.failed(1)
+        self.assertEqual(self.did, ['reload'] * 3 + ['tell'])
+        self.now = 1000
+        self.watch.failed(1)
+        self.assertEqual(self.did[-1], 'reload')
+
+    def test_without_the_browser_the_player_is_told(self):
+        self.watch.failed(0)
+        self.assertEqual(self.did, ['tell'])
+
+    def test_a_busy_page_is_logged_once_a_minute(self):
+        for self.now in (0, 5, 10, 59, 61):
+            self.watch.failed(2)
+        self.assertEqual((len(self.log), self.did), (2, []))
+
+
 if __name__ == '__main__':
     unittest.main()

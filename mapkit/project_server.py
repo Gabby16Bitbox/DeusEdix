@@ -210,6 +210,7 @@ class Supervisor:
         with self.stop_lock:
             if worker.get('_stopped'):
                 return
+            worker['_ending'] = True
             process = worker['process']
             if process.poll() is None:
                 try:
@@ -237,6 +238,18 @@ class Supervisor:
         self._stop(worker)
         with self.retired_lock:
             self.retired.pop(id(worker), None)
+
+    def _watch(self, worker, logfile):
+        """A project that stops without being asked: its exit code in the log, and a report (crash_report.py)."""
+        code = worker['process'].wait()
+        if worker.get('_ending'):
+            return
+        import crash_report
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'the open project stopped by itself, exit code %s' % crash_report.code_text(code & 0xFFFFFFFF), flush=True)
+        try:
+            crash_report.project_died(settings.APP_ROOT / 'logs', code, logfile)
+        except Exception as exc:
+            print('no report of it:', repr(exc), flush=True)
 
     def _schedule_stop(self, worker):
         timer = threading.Timer(2, self._finish_retired, (worker,))
@@ -307,6 +320,7 @@ class Supervisor:
             else:
                 raise RuntimeError('The project did not respond. Details: ' + str(logfile))
             self.active = worker
+            threading.Thread(target=self._watch, args=(worker, logfile), daemon=True).start()
             # Allow a request forwarded by the old worker to return its URL.
             if previous:
                 self._schedule_stop(previous)

@@ -543,9 +543,24 @@ def holes(edits):
     return out
 
 
+def stands_in(p, cutter, eps=1.0):
+    """Does the drawn path stand inside this hole, all its points in it? Then the hole is the room (or the open sky) it was
+    drawn in, not an opening of it, and does not cut it (1 Jan 2027: a city dug with a Hole took away every wall drawn
+    in it). A doorway, a window or a stairwell never holds all the points of what it opens."""
+    z = float(p.get('z') or 0)
+    pts = [(float(q[0]), float(q[1]), z) for q in p.get('pts') or []]
+    if p.get('rise') and len(pts) > 1:
+        pts[-1] = pts[-1][:2] + (z + float(p['rise']),)
+    pivot = [sum(q[i] for q in pts) / max(1, len(pts)) for i in range(2)] + [z]
+    if any(p.get('rot') or ()) and len(pts) > 1:          # turned about its middle, as all_brushes turns its pieces
+        m = geom.rotation_matrix(p['rot'])
+        pts = [tuple(pivot[i] + sum(m[i][k] * (q[k] - pivot[k]) for k in range(3)) for i in range(3)) for q in pts]
+    return bool(pts) and all(f.normal.dot(q) - f.normal.dot(f.verts[0]) <= eps for f in cutter.faces for q in pts)
+
+
 def all_brushes(edits):
-    """Every drawn path of the map, cut by its holes: [(path name, geom.Brush)]; a path that cannot be built is
-    reported."""
+    """Every drawn path of the map, cut by its holes but the one it stands in (stands_in): [(path name, geom.Brush)]; a
+    path that cannot be built is reported."""
     out, report = [], []
     cutters = holes(edits)
     own = {str(k).lower() for k in (edits.get('textures') or {})}
@@ -555,11 +570,12 @@ def all_brushes(edits):
                 if isinstance(v, str) and k.lower().endswith('tex') and v.lower() not in own and not package_of(v):
                     report.append('  DRAWN %s: no texture called %s (the surface stays blank)' % (p.get('name'), v))
         try:
+            openings = [cutter for cutter in cutters if not stands_in(p, cutter)]
             for b in brushes(p):
                 pts = p.get('pts') or []
                 pivot = [sum(q[i] for q in pts) / max(1, len(pts)) for i in range(2)] + [float(p.get('z') or 0)]
                 pieces = [geom.rotate_brush(b, pivot, p.get('rot'))]
-                for cutter in cutters:
+                for cutter in openings:
                     pieces = [piece for whole in pieces for piece in geom.subtract(whole, cutter)]
                 out += [(p.get('name', ''), piece) for piece in pieces]
         except ValueError as e:

@@ -49,6 +49,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "..\build\pyi\DeusEdix\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\release\*"; DestDir: "{app}"; Excludes: "UCPortraits.uc,UCVoiceDubs.uc,UCInfoLinkStyle.uc"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\launcher\problem-report.cmd"; DestDir: "{app}"; Flags: ignoreversion
 ; These are generated from the user's portraits and recordings. Seed a new install only.
 Source: "..\build\release\src\DeusEdix\Classes\UCPortraits.uc"; DestDir: "{app}\src\DeusEdix\Classes"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\build\release\src\DeusEdix\Classes\UCVoiceDubs.uc"; DestDir: "{app}\src\DeusEdix\Classes"; Flags: onlyifdoesntexist uninsneveruninstall
@@ -61,6 +62,8 @@ Source: "..\build\release\tools\mapkit\project-template\src\DeusEdix\Classes\UCI
 [Icons]
 Name: "{userprograms}\DeusEdix"; Filename: "{app}\DeusEdix.exe"
 Name: "{userprograms}\DeusEdix guide"; Filename: "{app}\docs\guide\guide.html"
+; for a DeusEdix that does not start: it works without DeusEdix.exe
+Name: "{userprograms}\DeusEdix problem report"; Filename: "{app}\problem-report.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\DeusEdix.exe"
 Name: "{userdesktop}\DeusEdix"; Filename: "{app}\DeusEdix.exe"; Tasks: desktopicon
 Name: "{userprograms}\Uninstall DeusEdix"; Filename: "{uninstallexe}"
 

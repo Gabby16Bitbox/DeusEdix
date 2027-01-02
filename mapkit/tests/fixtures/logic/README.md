@@ -147,13 +147,13 @@ Always: the names (A4) and the place of inputs (A7). The others where a fixture 
 | `conditions_before_actions` | All the rules on one output check their conditions before any action runs | `UCLink.uc:320-343`, `UCLink.uc:421-443`, `UCLink.uc:1999-2018` |
 | `first_failing_condition_named` | All conditions must hold; the skip names the first that does not | `UCLink.uc:461-465` |
 | `actions_in_delay_order` | Actions run in delay order, delays counted from the start | `links.py:1040`, `UCLink.uc:2023-2027` |
-| `condition_flag` | Condition: a state is Yes or No | `UCEditorStory.uc:996-997`, `UCEditorStory.uc:38-44` |
-| `condition_item` | Condition: JC carries or does not carry an item | `UCEditorStory.uc:998-999`, `UCEditorStory.uc:1247-1263` |
-| `condition_nanokey` | Condition: a NanoKey of a Key ID on the keyring (the key picked up, then destroyed) | `UCEditorStory.uc:998-999`, `UCEditorStory.uc:1247-1263` |
-| `condition_alive` | Condition: a character is alive or not | `UCEditorStory.uc:1000-1001`, `UCEditorStory.uc:1183-1189` |
-| `condition_skill` | Condition: JC's skill is at least a level | `UCEditorStory.uc:1002-1003`, `UCEditorStory.uc:1053-1063` |
-| `condition_counter` | Condition: a counter compared with a number | `UCEditorStory.uc:1004-1005`, `UCEditorStory.uc:1032-1049` |
-| `condition_credits` | Condition: JC's credits compared with a number | `UCEditorStory.uc:1006-1007`, `UCEditorStory.uc:1032-1049` |
+| `condition_flag` | Condition: a state is Yes or No | `UCEditorStory.uc:998-999`, `UCEditorStory.uc:38-44` |
+| `condition_item` | Condition: JC carries or does not carry an item | `UCEditorStory.uc:1000-1001`, `UCEditorStory.uc:1249-1265` |
+| `condition_nanokey` | Condition: a NanoKey of a Key ID on the keyring (the key picked up, then destroyed) | `UCEditorStory.uc:1000-1001`, `UCEditorStory.uc:1249-1265` |
+| `condition_alive` | Condition: a character is alive or not | `UCEditorStory.uc:1002-1003`, `UCEditorStory.uc:1185-1191` |
+| `condition_skill` | Condition: JC's skill is at least a level | `UCEditorStory.uc:1004-1005`, `UCEditorStory.uc:1055-1065` |
+| `condition_counter` | Condition: a counter compared with a number | `UCEditorStory.uc:1006-1007`, `UCEditorStory.uc:1034-1051` |
+| `condition_credits` | Condition: JC's credits compared with a number | `UCEditorStory.uc:1008-1009`, `UCEditorStory.uc:1034-1051` |
 | `counter_actions` | Counters: set and add, read by another rule | `UCLink.uc:1673-1683`, `UCLink.uc:1040-1041` |
 | `action_without_name` | A counter, a state or a goal with no name fails, the next actions still run | `UCLink.uc:1022-1033`, `UCLink.uc:1675-1678` |
 | `area_dynamic` | Area target with current entrants: saved members, then what is in the radius now | `UCLink.uc:800-829`, `UCLink.uc:757-763`, `UCLink.uc:763-777`, `UCLink.uc:895` |
@@ -168,7 +168,7 @@ Always: the names (A4) and the place of inputs (A7). The others where a fixture 
 | `missing_source_hook` | A rule that cannot hook itself says so, when and how depends on its output | `UCLink.uc:158-166`, `UCLink.uc:217-226`, `UCLink.uc:590-596` |
 | `used_and_any_one_event` | Outputs heard on the same event run together | `UCLink.uc:320-343`, `UCLink.uc:210-213` |
 | `enter_leave_share_a_tag` | Walking in and out of one zone | `UCLink.uc:320-343`, `UCLink.uc:422-430` |
-| `start_rule` | The map starts: at the first half-second look, once | `UCEditorStory.uc:35`, `UCEditorStory.uc:1303-1306`, `UCLink.uc:560-564` |
+| `start_rule` | The map starts: at the first half-second look, once | `UCEditorStory.uc:35`, `UCEditorStory.uc:1305-1308`, `UCLink.uc:560-564` |
 | `near_watch_edge` | Near is watched every half second and happens when it becomes true | `UCLink.uc:546-573` |
 | `picked_watch` | Picked up is watched every half second | `UCLink.uc:546-573` |
 | `timer_finished` | A timer runs out | `UCLink.uc:1734-1744`, `UCTimer.uc:76-87`, `UCTimer.uc:112-116` |

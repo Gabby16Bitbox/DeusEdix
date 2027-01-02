@@ -8,6 +8,7 @@ import { ensureIds, graphOf } from './story-graph.js';
 import { DRAW_DEFAULTS } from './draw-tools.js';
 import { createPlay } from './story-sim.js';
 import { wayOf } from './door-room.js';
+import { checkPlacement, lookYaw } from './placement.js';
 
 const E = () => window.__editor, K = () => window.__editor?.agentKit;
 // the map's level logic (app.js logicKit: the rules, what objects can do, Try it, the proposals)
@@ -80,6 +81,21 @@ function paletteItem(cls) {
   const want = String(cls).toLowerCase(), items = K().palette().flatMap((c) => c.items || []);
   return items.find((it) => String(it.cls).toLowerCase() === want)
     || items.find((it) => String(it.cls).toLowerCase().split('.').pop() === want.split('.').pop()) || null;
+}
+
+// the objects with a model as they stand in the view, checked by placement.js; lights, triggers and who walks are left out
+function standing(names = null, near = null, radius = 1024) {
+  const k = K(), ed = E(), list = [];
+  let waiting = 0;                                // their model not in the view (yet: they load after the map)
+  for (const a of k.allActors()) {
+    if (names && !names.includes(a.name)) continue;
+    if (ed.edits.deleted?.[a.name] || k.isCharacter(a)) continue;
+    const box = k.modelBox?.(a.name);
+    if (!box) { if (ed.palette?.(a.cls)?.mesh || names) waiting++; continue; }
+    if (near && Math.hypot(...box.lo.map((v, i) => (v + box.hi[i]) / 2 - near[i])) > radius) continue;
+    list.push({ name: a.name, cls: a.cls, ...box, yaw: (ed.edits.moved?.[a.name] || a).rot?.[1] || 0 });
+  }
+  return Object.assign(checkPlacement(list, k.surfaceFrom), { checked: list.length, waiting });
 }
 
 const OPS = {
@@ -159,8 +175,11 @@ const OPS = {
     if (focus) k.focusSelected();
     return { selected: OPS.state().selected };
   },
-  place({ cls, at, toward = [0, 0, -1], exact = false, yaw, props, size, tex }) {
+  place({ cls, at, toward, exact = false, yaw, props, size, tex, look_at, hang }) {
     const k = needEditable(), ed = E(), block = cls === 'block', found = block ? null : paletteItem(cls);
+    toward ??= hang ? [0, 0, 1] : [0, 0, -1];
+    if (look_at !== undefined && !(Array.isArray(look_at) && look_at.length >= 2 && look_at.every(Number.isFinite))) throw new Error('look_at: the point its front looks at, [x, y, z].');
+    if (look_at) yaw = lookYaw(found?.cls || cls, at, look_at);
     // a palette item places what its own button places (app.js placingOf, through the kit: its class, size, preset or
     // your character): given as it is, a decoration's mesh made placeWith take it for a model and throw (TrashCan1,
     // 27 Oct 2026)
@@ -180,7 +199,19 @@ const OPS = {
       if (props) for (const [key, v] of Object.entries(props)) (e.props = e.props || {})[key] = String(v);
       k.rebuildProxies(); k.select(k.proxyOf(name)); k.setDirty();
     }
-    return OPS.object({ name });
+    const model = e && !block ? k.modelBox?.(name) : null;
+    if (model && hang && !exact) {                // the end of its wire or rod on the ceiling, whatever its collision height
+      const top = k.surfaceFrom([e.loc[0], e.loc[1], model.hi[2] - 1], [0, 0, 1], name);
+      if (top !== null && Math.abs(top - 1) > 0.1) { e.loc = [e.loc[0], e.loc[1], r1(e.loc[2] + top - 1)]; k.rebuildProxies(); k.select(k.proxyOf(name)); k.setDirty(); }
+    }
+    const warning = model ? standing([name])[0]?.problem : '';
+    return { ...OPS.object({ name }), ...(warning ? { warning: `${warning} (check_placement)` } : {}) };
+  },
+  // what floats, sinks, hangs with a gap or looks at a wall (placement.js), for the objects named, near a point, or all
+  placement({ names = null, near = null, radius = 1024 }) {
+    need();
+    const found = standing(names, near, radius);
+    return { checked: found.checked, ...(found.waiting ? { notLoaded: found.waiting } : {}), problems: found.slice(0, 200), ...(found.length ? {} : { note: 'Everything touches what it stands on, hangs from or is fixed to.' }) };
   },
   async picture({ tex, at, toward = [0, 0, -1], exact = false, width = 128, height, thickness = 4, face }) {
     const k = needEditable(), script = E().script;

@@ -37,7 +37,7 @@ function viewPage({ effects = true } = {}) {
     awakeUntil: 0, cam: { look: false }, previewing: null, tc: { dragging: false }, anim: null, effectPreviewsActive: () => false, particlePreviewsActive: () => false, weatherPreview: { active: false }, routeTest: null, skyPreview: { animating: false },
     showPaths: false, gameView: { active: false },
   });
-  vm.runInContext(['effectsShown', 'setViewMode', 'setLightMode', 'drawEveryFrame'].map(body).join('\n'), c);
+  vm.runInContext(['effectsShown', 'setViewMode', 'setLightMode', 'inHand', 'drawEveryFrame'].map(body).join('\n'), c);
   return c;
 }
 
@@ -68,13 +68,14 @@ test('Effects off: a view of the last rebuild is chosen without lighting the map
 test('Effects draws every frame, but not while Play runs over the 3D view', () => {
   const c = viewPage();
   assert.equal(c.drawEveryFrame(1000), true);
+  assert.equal(c.inHand(1000), false);          // by itself: not at the screen's full rate
   c.gameView.active = true;
   assert.equal(c.drawEveryFrame(1000), false);
   c.awakeUntil = 2000;                          // the mouse or a key still wakes it
   assert.equal(c.drawEveryFrame(1000), true);
   c.awakeUntil = 0; c.gameView.active = false; c.effectsOn = false;
   assert.equal(c.drawEveryFrame(1000), false);
-  assert.match(body('animate'), /const busy = drawEveryFrame\(now\);\s*if \(!busy && now - lastDraw < 250\) return;/);
+  assert.match(body('animate'), /const busy = drawEveryFrame\(now\);\s*if \(busy \? !drawDue\(now - lastDraw, drawCost, inHand\(now\) \? 0 : document\.hasFocus\(\) \? 33 : 100\) : now - lastDraw < 250\) return;/);
 });
 
 // ---- Lights here's lamps (and the live preview's, a lamp's corona and notes): the project made for `game`, more lamps

@@ -20,7 +20,7 @@ function fixture() {
   const storage = new Map(), a = actor('Hale'), b = actor('Guard'), prop = actor('Crate', 'prop');
   const structure = { userData: { kind: 'structure', name: 'Room' }, visible: true };
   const scene = { children: [a, b, prop], remove(p) { this.children = this.children.filter(child => child !== p); } }, calls = [], group = { userData: { kind: 'group' }, members: [a, b] };
-  const context = vm.createContext({
+  const context = vm.createContext({ freeGeometry() {},
     script: 'test-map', baseActors: [a, b, prop].map(p => p.userData.actor), edits: { props: { Hale: { Health: '80' } }, anims: { Hale: { idle: 'Wave' } }, moved: {}, nests: [], added: [], boxes: [] },
     projectContext: {id:'legacy',kind:'legacy'}, projectStorageKey, temporaryTutorial:()=>false,
     buildJob: null, waitsForRebuild: () => false,       // no Rebuild running (rebuildMap)

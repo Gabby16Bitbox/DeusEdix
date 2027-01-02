@@ -319,6 +319,7 @@ class RuntimeTests(unittest.TestCase):
         with patch.dict(sys.modules, {'projects': fake_projects}), patch.object(supervisor, '_port', return_value=9998), \
                 patch.object(self.server.subprocess, 'Popen', return_value=child), \
                 patch.object(self.server.threading, 'Timer', return_value=timer), \
+                patch.object(supervisor, '_watch'), \
                 patch.object(self.server, 'request', return_value={'project': {'id': 'b'}}):
             self.assertEqual(supervisor.open({'id': 'b'})['project']['id'], 'b')
             current = supervisor.active

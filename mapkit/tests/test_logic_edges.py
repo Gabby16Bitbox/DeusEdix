@@ -83,6 +83,42 @@ class Texts(unittest.TestCase):
         self.assertTrue(quoted and all(chr(92) + '"' not in q for q in quoted))
         self.assertTrue(any(chr(92) + '22hi' + chr(92) + '22' in q for q in quoted))
 
+    def test_the_games_parser_has_room_for_the_name_of_every_text(self):
+        # DDeusExTextParser::OpenText writes "<package>.<name>" in 64 characters: a longer one stopped the game
+        import documents
+        package = 'DXP_' + 'c' * 32                                   # what a project's package is called
+        edits = {'texts': {'A_rather_long_name_of_a_computer': {
+            'emails': [{'user': 'twelveletter', 'subject': 'S', 'body': 'B'}], 'bulletins': [{'title': 'T', 'body': 'B'}]}},
+            'documents': {'A_rather_long_name_of_a_datacube': {'text': 'x'}}}
+        with mock.patch.object(comptexts, 'PACKAGE', package):
+            made = comptexts.blocks(edits, '01_A_rather_long_map_name') + documents.blocks(edits, '01_A_rather_long_map_name')
+            names = [b['props']['TextName'] for b in made]
+            self.assertEqual(len(names), 5)
+            self.assertTrue(all(len('F%s.%s' % (package, n)) <= 63 for n in names), names)
+            self.assertEqual(len(set(names)), 5)
+            said = comptexts.commands(edits, '01_A_rather_long_map_name')
+            self.assertIn('UC_PROP A_rather_long_name_of_a_computer TextPackage ' + package, said)
+            self.assertIn(next(c for c in said if 'bulletinTag' in c).split()[-1], names)
+            edits['texts']['A_rather_long_name_of_a_computer']['emails'][0]['user'] = 'thirteenletter'
+            with self.assertRaisesRegex(ValueError, 'too long'):
+                comptexts.blocks(edits, '01_A_rather_long_map_name')
+
+    def test_an_answer_ticked_speak_is_said_before_its_label(self):
+        talk = {'id': 'a', 'owner': 'Vale', 'bind': 'Vale', 'steps': [
+            {'type': 'choice', 'options': [{'text': 'Step away.', 'goto': 'step', 'displayAsSpeech': True}, {'text': 'Nothing.', 'goto': 'step'},
+                                           {'text': 'Fine.', 'goto': '', 'displayAsSpeech': True}]},
+            {'type': 'line', 'who': 'npc', 'text': 'After.'}, {'type': 'label', 'name': 'step'}, {'type': 'end'}]}
+        code = story.generate('TestMap', {'dialogues': [talk]})
+        order = ['c.Answer("Step away.", "UCSaid_0_0")', 'c.Answer("Nothing.", "step")', 'c.Jump("UCSaid_0")', 'c.Label("UCSaid_0_0")',
+                 'c.Line("JCDenton", "Vale", "Step away.")', 'c.Jump("step")', 'c.Line("JCDenton", "Vale", "Fine.")', 'c.Jump("UCSaid_0")',
+                 'c.Label("UCSaid_0")', '"After."']
+        at = 0
+        for piece in order:
+            self.assertIn(piece, code[at:], piece)
+            at = code.index(piece, at) + len(piece)
+        copied = story.generate('TestMap', {'dialogues': [dict(talk, replaces='Synthetic')]})
+        self.assertNotIn('UCSaid', copied)            # the game's own conversation has the line already
+
 
 class Catalogue(unittest.TestCase):
     def test_triggers_that_aim_their_event_are_never_offered_its_outputs(self):

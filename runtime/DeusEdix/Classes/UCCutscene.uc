@@ -90,6 +90,8 @@ function Play()
 {
 	local DeusExRootWindow root;
 	local rotator stand;
+	local UCViewFade F;
+	local int i;
 
 	if (bPlaying || (bOnce && bDone) || NumKeys <= 0)
 		return;
@@ -132,6 +134,12 @@ function Play()
 	P.SetPhysics(PHYS_Falling);         // (a falling JC cannot be drawn into a conversation)
 	P.bHidden = True;
 	P.GotoState('Interpolating');
+	// A fade to black before the scene (a rule's "Fade the view") ends here: the scene has its own. In this state
+	// the game does not move the view's flash on, so Tick does it: a fade asked for during the scene is seen too.
+	foreach AllActors(class'UCViewFade', F)
+		F.Destroy();
+	P.ConstantGlowScale = 0;
+	P.FlashScale = vect(1,1,1);
 
 	if (bShowJC)
 	{
@@ -140,6 +148,11 @@ function Play()
 		if (Double != None)
 		{
 			Double.SetSkin(P);
+			Double.Mesh = P.Mesh;           // the project's own protagonist (Map settings > Player character)
+			Double.Skin = P.Skin;
+			Double.Texture = P.Texture;
+			for (i = 0; i < 8; i++)
+				Double.MultiSkins[i] = P.MultiSkins[i];
 			Double.SetOrders('Standing',, True);
 		}
 	}
@@ -212,6 +225,7 @@ function Tick(float dt)
 		Finish(bSkipNow, False);
 		return;
 	}
+	P.FlashScale = FClamp(1 + P.ConstantGlowScale, 0, 1) * vect(1,1,1);
 	Apply(T);
 	Drive();
 	ShowLines(T);

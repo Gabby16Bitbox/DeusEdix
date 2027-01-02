@@ -1448,7 +1448,9 @@ class Scene:
         if getattr(self, 'prop_edits', None):   # the Properties panel of the map editor
             import props as _props
             cmds = cmds + _props.commands(self.prop_edits, self._classes())
+            import comptexts as _comptexts
             import documents as _documents
+            cmds += _comptexts.commands(self.prop_edits, self.map_name)
             cmds += _documents.commands(self.prop_edits, self.map_name)
         if getattr(self, 'sound_edits', None):  # the sound packages the edits use (the game's, the imported ones)
             import sounds as _sounds
@@ -1530,7 +1532,7 @@ class Scene:
                 traces.close()
             if traces.reused and not traces.traced:
                 print('  brushes as in the last build: %d drop/snap places reused, no trace session' % traces.reused)
-        if changes.get('props') or changes.get('rawprops') or changes.get('documents'):
+        if changes.get('props') or changes.get('rawprops') or changes.get('documents') or changes.get('texts'):
             import sys as _sys
             _sys.path.insert(0, str(Path(__file__).resolve().parent / 'editor'))
             self.prop_edits = changes

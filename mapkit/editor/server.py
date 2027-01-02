@@ -72,6 +72,7 @@ import build_job  # noqa: E402
 import player_start  # noqa: E402
 import mods  # noqa: E402
 import agent_bridge  # noqa: E402
+import crash_report  # noqa: E402
 import local_guard  # noqa: E402
 import logic_catalog  # noqa: E402
 import packed
@@ -635,6 +636,13 @@ def class_io_parts(cls):
     return chain, user_scripts.ports_of(own) if 'UCScript' in chain else None
 
 
+def client_line(body):
+    """The page's report as one line of the log, or '' when it is not one."""
+    if not isinstance(body, dict) or body.get('kind') not in ('graphics', 'view', 'error', 'memory') or not isinstance(body.get('text'), str):
+        return ''
+    return body['kind'] + ': ' + ''.join(c if c.isprintable() else ' ' for c in body['text'][:300])
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -805,6 +813,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not project_server.authorized(self.headers):
                     return self._send(403, dict(error='Invalid project session.'))
                 return self._send(200, project_server.status())
+            if path == '/api/app/problem':
+                import crash_report                  # the report of a run that ended by itself (crash_report.py)
+                return self._send(200, crash_report.latest())
             if path in ('/api/app/update', '/api/app/update/status'):     # a newer DeusEdix on GitHub (app_update.py)
                 import app_update
                 if path.endswith('/status'):
@@ -1269,6 +1280,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(204, b'', 'text/plain')
         if not project_server.authorized(self.headers):
             return self._send(409, dict(error='This editor session changed. Reopen the project before saving.'))
+        import crash_report
+        crash_report.asked(path)
         try:
             if path in ('/api/prefab_library', '/api/prefab_apply', '/api/prefab_thumb') and not 0 < int(self.headers.get('Content-Length', 0) or 0) <= 8 * 1024 * 1024:
                 return self._send(400, dict(error='The prefab request is too large or empty.'))
@@ -1298,6 +1311,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, project_server.api(path, body))
             if path.startswith('/api/mods/'):
                 return self._mods_POST(path)
+            if path in ('/api/app/problem/seen', '/api/app/problem/make', '/api/app/problem/open'):
+                act = path.rsplit('/', 1)[-1]
+                if act == 'make':
+                    return self._send(200, crash_report.make(settings.APP_ROOT / 'logs', log=PROJECT / 'logs' / 'project-server.log'
+                                                             if project_server.WORKER else None))
+                return self._send(200, crash_report.seen() if act == 'seen' else crash_report.reveal())
             if path in ('/api/app/update/download', '/api/app/update/install'):
                 import app_update
                 n = int(self.headers.get('Content-Length', 0) or 0)
@@ -1310,6 +1329,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, app_update.install())
                 except ValueError as exc:
                     return self._send(400, dict(error=str(exc)))
+            if path == '/api/client_report':
+                # one line from the page in the log: the graphics card, a 3D view lost. Nothing of the map or the player.
+                n = int(self.headers.get('Content-Length', 0) or 0)
+                if not 0 < n <= 4096:
+                    return self._send(400, dict(error='Invalid report.'))
+                line = client_line(json.loads(self.rfile.read(n)))
+                if not line:
+                    return self._send(400, dict(error='Invalid report.'))
+                print(time.strftime('%Y-%m-%d %H:%M:%S'), line, flush=True)
+                return self._send(200, dict(ok=True))
             if not project_server.WORKER:
                 return self._send(409, dict(error='Choose a project first.'))
             if path in ('/api/agent/call', '/api/agent/result'):
@@ -2122,6 +2151,7 @@ def main():
         play_preview.restore()
         restore_cut_short_play()
     if project_server.WORKER:
+        crash_report.join(PROJECT / 'logs' / 'project-server.log')
         threading.Thread(target=watch_game, daemon=True).start()
         sweep_prefabs()          # the project opened: no page of it can still place a deleted prefab's version
     port = int(sys.argv[sys.argv.index('--port') + 1]) if '--port' in sys.argv else PORT
@@ -2137,6 +2167,8 @@ def main():
         srv.serve_forever()
     finally:
         srv.server_close()
+        if project_server.WORKER and crash_report.CURRENT:
+            crash_report.CURRENT.close()
         if not project_server.WORKER:
             agent_bridge.unregister(settings.APP_ROOT)
             project_server.SUPERVISOR.shutdown()

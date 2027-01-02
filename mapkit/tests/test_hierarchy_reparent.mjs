@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRotations } from '../editor/static/rotation.js';
 import { namedStep } from '../editor/static/history-names.js';
+import { freeGeometry } from '../editor/static/view-memory.js';
 const rotations = createRotations(THREE);
 
 const source = fs.readFileSync(new URL('../editor/static/app.js', import.meta.url), 'utf8');
@@ -22,7 +23,7 @@ function setup() {
   const room = new THREE.Group(); room.userData = { kind: 'structure', name: 'Room' }; world.add(room);
   const initial = { name: 'Light1', cls: 'Light', kind: 'light', loc: [260, 140, 128], rot: [0, 8192, 0] };
   const calls = [], history = [], locked = new Set();
-  const context = vm.createContext({ THREE, rotations, scene, proxies, world, groupPivot, selected: null,
+  const context = vm.createContext({ freeGeometry, THREE, rotations, scene, proxies, world, groupPivot, selected: null,
     waitsForRebuild: () => false,                         // sayLocked's: no Rebuild running (rebuildMap)
     replacingOf: () => [],                                // carries': no pasted copy here (Room is a group of the map)
     objectRotation: p => p.userData.actor ? [p.userData.actor.rot?.[0] || 0, ((Math.round(-p.rotation.y*65536/(2*Math.PI))%65536)+65536)%65536, p.userData.actor.rot?.[2] || 0] : rotations.rot(p.quaternion),

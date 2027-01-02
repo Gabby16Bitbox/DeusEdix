@@ -119,5 +119,39 @@ class DrawnHoles(unittest.TestCase):
             self.assertGreater(volume(b), 0)
 
 
+class RoomHoles(unittest.TestCase):
+    """A hole that holds all of a drawing is the room it was drawn in, or the open sky over a city: it does not cut it
+    (1 Jan 2027: every wall drawn in a city dug with a Hole was gone at Rebuild)."""
+    city = hole([-4000, -4000, 0], [4000, 4000, 4000], name='City', sky=True)
+    door = hole([200, -20, 0], [264, 20, 128])
+
+    def volume(self, path, *holes):
+        return sum(volume(b) for _n, b in drawn.all_brushes({'drawn': [path], 'boxes': list(holes)})[0])
+
+    def test_a_wall_drawn_in_a_room_dug_with_a_hole_stays(self):
+        self.assertAlmostEqual(self.volume(wall(), self.city), self.volume(wall()), 3)
+
+    def test_its_doorway_still_cuts_it(self):
+        self.assertAlmostEqual(self.volume(wall(), self.city, self.door), self.volume(wall(), self.door), 3)
+        self.assertLess(self.volume(wall(), self.door), self.volume(wall()))
+
+    def test_a_wall_from_side_to_side_of_the_room_stays(self):
+        room = hole([0, -256, 0], [512, 256, 160], name='Room')       # its thickness ends on the room's sides
+        self.assertAlmostEqual(self.volume(wall(), room), self.volume(wall()), 3)
+
+    def test_a_wall_that_goes_out_of_the_hole_is_cut(self):
+        self.assertLess(self.volume(wall(), hole([0, -256, 0], [300, 256, 160])), self.volume(wall()))
+
+    def test_stairs_go_by_both_their_ends(self):
+        stairs = dict(kind='stairs', name='Stairs', pts=[[0, 0], [320, 0]], z=0, rise=160)
+        self.assertAlmostEqual(self.volume(stairs, self.city), self.volume(stairs), 3)
+        self.assertLess(self.volume(stairs, hole([-64, -128, -8], [400, 128, 100])), self.volume(stairs))
+
+    def test_a_turned_wall_goes_by_its_turned_points(self):
+        turned = wall(rot=[0, 16384, 0])                              # about its middle (256, 0): along y now
+        self.assertAlmostEqual(self.volume(turned, hole([200, -300, 0], [320, 300, 200])), self.volume(turned), 3)
+        self.assertLess(self.volume(turned, hole([-10, -20, 0], [520, 20, 200])), self.volume(turned))
+
+
 if __name__ == '__main__':
     unittest.main()

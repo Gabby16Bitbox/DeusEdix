@@ -485,6 +485,7 @@ async function portrait(ch, opts = {}) {
   const url = canvas.toDataURL('image/png');
   group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   r.dispose();
+  r.forceContextLoss();                 // the browser keeps few 3D views: give this one back at once, or it takes the editor's
   return url;
 }
 

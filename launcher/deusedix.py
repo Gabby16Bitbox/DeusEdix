@@ -3,6 +3,8 @@
     DeusEdix.exe                         the project hub (each project prepares its workspace only
                                          when an engine operation needs it)
     deusedix-cli.exe --run script.py     runs one of the editor's Python scripts (scripted maps)
+    deusedix-cli.exe --problem-report [--exit-code N] [--began SECONDS]
+                                         a text file about a DeusEdix that does not start (problem-report.cmd)
     DeusEdix.exe --browser               the editor in the web browser instead of its own window (also by
                                          itself when Edge WebView2 is missing or under Wine; DEUSEDIX_BROWSER=1)
     deusedix-cli.exe --setup | --build | --install | --find-game
@@ -35,11 +37,16 @@ STEAM = {'Deus Ex: Game of the Year Edition on Steam': 'https://store.steampower
          'Deus Ex: Game of the Year Edition on GOG': 'https://www.gog.com/en/game/deus_ex',
          'Deus Ex: Revision on Steam': 'https://store.steampowered.com/app/397550/'}
 STORES = ('https://store.steampowered.com/', 'https://www.gog.com/')
-VERSION = "0.1.82"
+VERSION = "0.1.83"
+
+
+_BOX = []                        # this run's session (crash_report.py), deleted when DeusEdix closes as it should
 
 
 def trace(*a):
     """One line in logs\\launcher.log: what the launcher did, for when something goes wrong."""
+    for box in _BOX:
+        box.stage(' '.join(str(x) for x in a))
     try:
         import time
         LOGS.mkdir(exist_ok=True)
@@ -53,6 +60,25 @@ def _paths():
     for p in (KIT / 'editor', KIT, APP / 'tools'):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
+
+
+def _watch_run():
+    """This run's session, and what became of the last one: a run that ended by itself gets a report the Projects page
+    offers (crash_report.py). Never in the way of a start."""
+    try:
+        _paths()
+        import crash_report
+        _BOX.append(crash_report.begin(LOGS, VERSION))
+        crash_report.review_later(LOGS, trace)
+    except Exception as exc:
+        trace('no session kept:', repr(exc))
+
+
+def _leave():
+    """The end of every run that closes as it should."""
+    while _BOX:
+        _BOX.pop().close()
+    os._exit(0)
 
 
 def _config():
@@ -273,6 +299,73 @@ def _say(window, text, bad=False, extra='', busy=True):
         pass
 
 
+# ---------------------------------------------------------------- the window's engine (WebView2) stopping
+# Edge WebView2 runs the page, and its drawing, in programs of its own: when one of them stopped the editor went white
+# or closed and the logs said nothing (1 Jan 2027: a player's crash). Microsoft's CoreWebView2ProcessFailedKind:
+FAILED = {0: 'the browser', 1: 'the page', 2: 'the page does not answer', 3: 'a frame', 4: 'a helper', 5: 'the sandbox',
+          6: 'the graphics'}
+
+
+class EngineWatch:
+    """What to do when a part of the window's engine stops. WebView2 starts the graphics and the helpers again by itself;
+    the page is loaded again (not for ever: three times in five minutes), without the browser only a new start helps."""
+
+    def __init__(self, reload, tell, clock=None):
+        import time
+        self._reload, self._tell, self._clock = reload, tell, clock or time.monotonic
+        self._reloads, self._waiting = [], None
+
+    def failed(self, kind, reason='', code=''):
+        now = self._clock()
+        if kind == 2:                                # said again every few seconds while the page is busy
+            if self._waiting is not None and now - self._waiting < 60:
+                return
+            self._waiting = now
+        trace('window engine:', FAILED.get(kind, 'part %s' % kind), '' if kind == 2 else 'stopped', reason, code)
+        if kind == 1:
+            self._reloads = [t for t in self._reloads if now - t < 300]
+            if len(self._reloads) < 3:
+                self._reloads.append(now)
+                return self._reload()
+        if kind in (0, 1):
+            self._tell('The window of DeusEdix stopped working. What you saved is safe: close DeusEdix and open it again.'
+                       '\n\nIf it happens again, please send us the files in\n%s' % LOGS)
+
+
+def _watch_engine(window):
+    """After the first page is ready: WebView2's own event, on the window's thread."""
+    try:
+        from System import Action
+        form = window.native
+        core = []
+
+        def tell(text):
+            import ctypes
+            # on a thread of its own: the engine's event must return
+            threading.Thread(target=lambda: ctypes.windll.user32.MessageBoxW(None, text, 'DeusEdix', 0x30), daemon=True).start()
+
+        def reload():
+            form.BeginInvoke(Action(lambda: core[0].Reload()))
+
+        watch = EngineWatch(reload, tell)
+
+        def on_failed(_sender, args):
+            try:
+                watch.failed(int(args.ProcessFailedKind), str(args.Reason), args.ExitCode)
+            except Exception as exc:
+                trace('window engine: a part stopped', repr(exc))
+
+        def connect():
+            core.append(form.browser.webview.CoreWebView2)
+            core[0].ProcessFailed += on_failed
+            trace('window engine', core[0].Environment.BrowserVersionString)
+
+        form.Invoke(Action(connect))
+        window._deusedix_watch = (watch, on_failed)  # kept alive as long as the window
+    except Exception as exc:
+        trace('window engine not watched:', repr(exc))
+
+
 def _start(window, api):
     for _ in range(100):                             # the start page first
         try:
@@ -282,6 +375,7 @@ def _start(window, api):
             pass
         threading.Event().wait(0.1)
     trace('page ready')
+    _watch_engine(window)
     try:
         game, missing = _game()
         trace('game', game, missing or 'ok')
@@ -425,7 +519,7 @@ def browser(reason):
             _shutdown_projects()
         except Exception as exc:
             trace('closing the projects:', exc)
-        os._exit(0)
+        _leave()
 
 
 def _shutdown_projects():
@@ -437,6 +531,12 @@ def _shutdown_projects():
 
 def gui(args=()):
     LOGS.mkdir(exist_ok=True)
+    for name in ('launcher.log', 'editor.log'):      # a log too long starts again, its past once in .old
+        try:
+            if (LOGS / name).stat().st_size > 2 * 1024 * 1024:
+                os.replace(LOGS / name, LOGS / (name + '.old'))
+        except OSError:
+            pass
     log = open(LOGS / 'editor.log', 'a', encoding='utf-8', buffering=1)
     sys.stdout = sys.stderr = log                    # a windowed program has no console
     import faulthandler
@@ -444,6 +544,7 @@ def gui(args=()):
     if os.environ.get('DEUSEDIX_DEBUG'):
         faulthandler.dump_traceback_later(40, repeat=False, file=log)     # where every thread is, if it hangs
     trace('DeusEdix', VERSION, 'starting in', APP)
+    _watch_run()
     if '--browser' in args or os.environ.get('DEUSEDIX_BROWSER') == '1':
         browser('asked for the browser')
     if _wine():
@@ -477,7 +578,7 @@ def gui(args=()):
         except Exception as exc:
             trace('waiting for project before exit:', exc)
             threading.Event().wait(1)
-    os._exit(0)
+    _leave()
 
 
 # ---------------------------------------------------------------- the console twin
@@ -506,6 +607,10 @@ def cli(args):
         print(game or '', '|', ', '.join(missing) or 'ok')
         return 0 if not missing else 1
     _paths()
+    if args[0] == '--problem-report':
+        import crash_report
+        value = lambda name: int(float(args[args.index(name) + 1])) if name in args else None
+        return 0 if crash_report.from_outside(LOGS, value('--exit-code'), value('--began')) else 1
     import workspace
     if args[0] == '--setup':
         return 0 if workspace.ensure(print, force='--force' in args) else 1
@@ -520,6 +625,11 @@ def cli(args):
         ok, lines = workspace.install_native_everywhere(print)
         return 0 if ok else 1
     if args[0] == '--uninstall-cleanup':
+        try:                                    # the logs go: what they say of a run that ended by itself stays
+            import crash_report
+            crash_report.review(LOGS)
+        except Exception as e:
+            print('no report of the last run:', e)
         report = []
         say = lambda *a: (report.append(' '.join(str(x) for x in a)), print(*a))
         ok = True

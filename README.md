@@ -50,6 +50,12 @@ DeusEdix adds to the game's settings (a backup of the ini is kept). Play starts 
 of the settings made for that launch. The installer also puts `DeusEdixNav.u` and `DeusEdixNav.dll` (the
 characters' route finding) into each game's `System` folder.
 
+If DeusEdix closes by itself, the next start says so and shows a report: a text file with the likely reason, what
+Windows recorded, a few facts about the PC and the last lines of the logs. If it does not start at all, use Start >
+DeusEdix problem report, which also works when an antivirus stops the program; Help > Problem report... makes one at any
+time. The reports stay in `%LOCALAPPDATA%\DeusEdix\problem reports`, also after uninstalling. DeusEdix never sends them:
+read the file, then attach it to an [issue](https://github.com/Gabby16Bitbox/DeusEdix/issues) if you want help.
+
 Uninstalling (Start > Uninstall DeusEdix, or the installer itself when DeusEdix is already installed) takes
 DeusEdix's lines out again and removes the workspace and the caches. It asks whether to remove everything
 else it put into the games (installed maps, saves and mods, DeusEdixNav); that stays unless you tick it. Your

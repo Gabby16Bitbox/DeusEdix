@@ -3,8 +3,8 @@
   "title": "Condition: a NanoKey of a Key ID on the keyring",
   "behaviour": "A NanoKey picked up goes on the keyring and the pickup is destroyed (DeusExPlayer.PickupNanoKey): the condition reads the keyring, the key of its Key ID (26 Nov 2026, Blackout Protocol: it read the inventory and never held).",
   "derivedFrom": [
-    {"file": "UCEditorStory.uc", "lines": [998, 999], "has": "if (kind == \"item\")"},
-    {"file": "UCEditorStory.uc", "lines": [1247, 1263], "has": "function bool HasItem(string className, optional string keyId)"}
+    {"file": "UCEditorStory.uc", "lines": [1000, 1001], "has": "if (kind == \"item\")"},
+    {"file": "UCEditorStory.uc", "lines": [1249, 1265], "has": "function bool HasItem(string className, optional string keyId)"}
   ],
   "assumes": [],
   "map": "LogicFixtures",

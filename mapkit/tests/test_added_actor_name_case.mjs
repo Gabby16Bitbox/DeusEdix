@@ -27,7 +27,7 @@ function fixture() {
     { name: 'Lamp7', cls: 'Light', loc: [0, 64, 96], rot: [0, 0, 0], kind: 'light' },
   ];
   const proxies = { children: [], clear() { this.children = []; } };
-  const c = vm.createContext({
+  const c = vm.createContext({ freeGeometry() {},
     edits: { added: [counter, kills, node], deleted: {}, moved: {}, props: {}, boxes: [], drawn: [], prefabs: [] },
     baseActors: built, proxies, structures: {}, actorStruct: {}, selected: null, groupPivot: {},
     textureTransfer: null, surfaceTexturePreview: null, skyTool: { syncViewport() {} }, tc: { detach() {} }, syncStructures() {}, disposeEffectPoint() {},

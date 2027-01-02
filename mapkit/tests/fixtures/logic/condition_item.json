@@ -3,8 +3,8 @@
   "title": "Condition: JC carries or does not carry an item",
   "behaviour": "The item is a class (DeusEx.Multitool); JC carries it when he has one of that class.",
   "derivedFrom": [
-    {"file": "UCEditorStory.uc", "lines": [998, 999], "has": "if (kind == \"item\")"},
-    {"file": "UCEditorStory.uc", "lines": [1247, 1263], "has": "function bool HasItem(string className, optional string keyId)"}
+    {"file": "UCEditorStory.uc", "lines": [1000, 1001], "has": "if (kind == \"item\")"},
+    {"file": "UCEditorStory.uc", "lines": [1249, 1265], "has": "function bool HasItem(string className, optional string keyId)"}
   ],
   "assumes": [],
   "map": "LogicFixtures",

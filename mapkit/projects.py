@@ -30,6 +30,7 @@ PYTHON = {'activation.py', 'classes.py', 'geom.py', 'kit.py', 'library.py', 'liv
           'story.py', 't3d.py', 'texcat.py', 'texfind.py', 'texgen.py', 'texusage.py', 'workspace.py'}
 PYTHON.add('experimental_payload.py')
 PYTHON.add('atomicfile.py')
+PYTHON.add('crash_report.py')           # the report of a run that ended by itself (server, project_server)
 PYTHON.add('mods.py')                    # Export mod... and the launcher's Mods (both games)
 PYTHON.add('signs.py')                   # signs drawn like the game's (the tutorial map and the maps use it)
 PYTHON.update({'vec3.py', 'classtree.py'})   # the vector type (geom, blocks) and the class hierarchy (props, data)

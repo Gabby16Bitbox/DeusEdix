@@ -43,6 +43,12 @@ WebView2 Runtime installs it if it is missing). Without it, or under Wine or Pro
 DeusEdix opens the editor in your web browser instead; `DeusEdix.exe --browser` does the same on
 purpose. It closes by itself when you close its last page.
 
+**If DeusEdix closes by itself.** The next time it starts it says so and shows a report: the likely reason, what
+Windows recorded, a few facts about the PC and the last lines of the logs. What you had saved is safe. If it does
+not start at all, use **Start > DeusEdix problem report**: it starts DeusEdix, waits until it is gone and opens the
+report, also when an antivirus stops the program. **Help > Problem report...** makes one at any time. The report is a
+text file on your PC and DeusEdix never sends it: read it, then attach it to an issue on GitHub if you want help.
+
 The start screen lets you create a new map, open an existing map, or take Dr. Hale's tutorial.
 
 The first time you open a map the editor analyses it and takes what the 3D view needs from the
@@ -1533,7 +1539,7 @@ Hole). The 3D view previews the cut at once: the walls, floors and ceilings insi
 disappear while you place, move or resize it. The faces of the hole's sides (with their texture)
 appear after **Rebuild**, when the engine really cuts it. Holes cut what you drew too (walls,
 floors, ceilings, stairs and roofs, see *Drawing walls*): a doorway through a drawn wall, a
-stairwell through a drawn floor.
+stairwell through a drawn floor. A hole that holds the whole drawing is the room it stands in and does not cut it.
 After **Rebuild** the hole's box is hidden: the 3D view shows the opening, and a click in it reaches
 the floor beyond. Select the hole in the Hierarchy (under *Blocks*) to see it and change it again; once
 moved or resized, it shows until the next Rebuild.
@@ -3604,6 +3610,7 @@ Everything is in DeusEdix's folder (`%LOCALAPPDATA%\Programs\DeusEdix`), except 
 | `tools\mapkit\editor\cache\game-revision\`, `game-vanilla\` | what is made from the game itself, once for every project of that game (object models and previews, the maps read for the Pieces, texture pictures, conversations, voices, animations, characters): a new project opens with it ready; safe to delete |
 | `DevInstall\` | the workspace made from your game (links to its folders, copies of its settings) |
 | `logs\` | what the program did, for when something goes wrong |
+| `%LOCALAPPDATA%\DeusEdix\problem reports` | the reports of the times DeusEdix closed by itself (the last ten); they stay after uninstalling |
 
 When you install a project, DeusEdix puts its maps in a folder of its own inside the game
 (`DeusEdixProjects`) and adds it to the game's settings (`Revision.ini`, or `DeusEx.ini` for the original
@@ -3642,7 +3649,9 @@ ask again saying yes. Its tools:
 | `editor_state`, `list_maps`, `open_map` | what is open, unsaved changes, the selection, the last messages; open a map (with unsaved changes only if told to save or to discard them) |
 | `find_objects`, `get_object`, `select_objects` | the map's objects by text, class or distance; one object's properties; select them and bring the camera there |
 | `find_classes`, `find_textures` | what can be placed (as the Objects browser lists it), the game's textures by name |
-| `place_object`, `move_object`, `set_properties`, `delete_objects` | as the Objects browser, the gizmo and the Inspector do; a block (`cls` "block") and a drawn piece's settings and textures too |
+| `place_object`, `move_object`, `set_properties`, `delete_objects` | as the Objects browser, the gizmo and the Inspector do; a block (`cls` "block") and a drawn piece's settings and textures too. An object can be placed looking at a point (`look_at`: a chair at its table) or hanging from the ceiling (`hang`) |
+| `place_door`, `place_picture` | a door of the game's library, and a poster or a painting with its picture on the front |
+| `check_placement` | what floats, sinks into the floor, hangs with a gap under the ceiling or looks at a wall |
 | `draw` | a wall, road, floor or ceiling through its points, stairs or a roof from A to B, as **Tools > Draw** |
 | `batch` | several of these in one call, in order, stopping at the first that fails |
 | `undo`, `redo`, `save`, `rebuild` | as **Ctrl+Z**, **Ctrl+Y**, **Save** and **Rebuild** |

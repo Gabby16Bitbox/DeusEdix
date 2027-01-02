@@ -197,6 +197,9 @@ def install():
         raise ValueError('Run the installer yourself: %s' % path)
     subprocess.Popen([path], cwd=str(_folder()), close_fds=True,
                      creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
+    import crash_report
+    if crash_report.CURRENT:                 # closed by the installer: no crash
+        crash_report.CURRENT.expected('update')
     with _lock:
         _job.update(state='started')
     return status()

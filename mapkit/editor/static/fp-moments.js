@@ -418,7 +418,7 @@ export function createFpMoments({ api, edits, change, status, pickSound, playSou
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    st.stop = () => { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); for (const p of st?.view?.parts || []) p.geometry.dispose(); };
+    st.stop = () => { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); for (const p of st?.view?.parts || []) p.geometry.dispose(); };
   }
   // Drag the weapon in the view: the move at the playhead (made if there is none) follows the pointer, right and up;
   // the wheel takes it nearer or farther. Shift: finer.

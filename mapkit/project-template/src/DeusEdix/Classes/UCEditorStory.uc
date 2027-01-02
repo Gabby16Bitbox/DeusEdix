@@ -879,6 +879,8 @@ function DoorOpen(DeusExMover M)
 	if (M.KeyNum != 0 || M.bInterpolating)
 		return;
 	Log("UCEd: door" @ M.Name @ "opens (" $ M.GetStateName() $ ")");
+	// a rule opens it for JC: a door that opens away from who opens it (UCDoorMover) has someone to turn from
+	M.Instigator = GetPlayerPawn();
 	if (DoorState(M))
 		M.GotoState(M.InitialState, 'Open');
 	else

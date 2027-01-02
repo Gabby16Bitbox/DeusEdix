@@ -6,7 +6,7 @@ Short serialized chunks avoid UE1's per-line import limit, including books over 
 import hashlib
 import re
 import settings
-from comptexts import plain
+from comptexts import plain, short_name
 
 MAX_TEXT = 55000
 CHUNK = 850
@@ -28,6 +28,11 @@ def validate(edits):
 
 
 def tag(map_name, actor):
+    return short_name('DXEdDoc_', map_name, actor)
+
+
+def old_tag(map_name, actor):
+    """The name up to 0.1.82, too long for most projects (comptexts.FULL_NAME): blocks left in a map are taken out."""
     return 'DXEdDoc_' + hashlib.sha256((map_name.lower() + '/' + actor.lower()).encode()).hexdigest()[:32]
 
 

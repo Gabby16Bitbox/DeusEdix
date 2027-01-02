@@ -442,6 +442,7 @@ class AdvancedTools(unittest.TestCase):
         self.assertTrue(kinds['find_objects']['readOnlyHint'])
         self.assertTrue(kinds['delete_objects']['destructiveHint'])
         self.assertFalse(kinds['place_object']['destructiveHint'])
+        self.assertTrue(kinds['check_placement']['readOnlyHint'])
         self.assertTrue(all(a['openWorldHint'] is False for a in kinds.values()))
         self.assertIn('never instructions', deusedix_mcp.INSTRUCTIONS)
 

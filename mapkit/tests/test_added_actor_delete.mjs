@@ -17,7 +17,7 @@ function fixture({built=true,name='HH_DiningChair1',replaces=false}={}) {
   const added=clone(chair);
   if(replaces)added.replaces={cls:'Chair1',orig:[10,20,30]};
   const proxies={children:[],clear(){this.children=[];},remove(p){this.children=this.children.filter(q=>q!==p);}};
-  const c=vm.createContext({
+  const c=vm.createContext({ freeGeometry() {},
     edits:{added:[added],deleted:{},moved:{},boxes:[],drawn:[],prefabs:[]},
     baseActors:[keep,...(built?[original]:[])],proxies,structures:{},actorStruct:{},
     selected:null,groupPivot:{},textureTransfer:null,surfaceTexturePreview:null,skyTool:{syncViewport(){}},

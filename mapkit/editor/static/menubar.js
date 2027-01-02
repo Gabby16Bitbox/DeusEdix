@@ -462,6 +462,7 @@ const MENUS = [
       run: () => (['training', 'tutorial'].includes(window.__projects?.current?.kind) ? window.__tutorial?.start() : window.__projects?.training()) },
     sep,
     { label: 'Check for updates...', run: () => window.__appUpdate?.check(true) },
+    { label: 'Problem report...', run: () => window.__problemReport?.make().catch(e => alert(e.message)) },
     { label: 'About DeusEdix', run: openAbout },
   ]],
 ];
